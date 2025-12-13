@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Go Countdown Timer</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>⏱️ Timer Go</h1>
+        
+        <div id="display" class="display">00:00:00</div>
+
+        <div class="inputs" id="input-container">
+            <div class="input-group">
+                <label>Hours</label>
+                <input type="number" id="hours" min="0" value="0">
+            </div>
+            <div class="input-group">
+                <label>Min</label>
+                <input type="number" id="minutes" min="0" max="59" value="5">
+            </div>
+            <div class="input-group">
+                <label>Sec</label>
+                <input type="number" id="seconds" min="0" max="59" value="0">
+            </div>
+        </div>
+
+        <div class="controls">
+            <button id="btn-start" onclick="startTimer()">Start</button>
+            <button id="btn-pause" onclick="pauseTimer()" disabled>Pause</button>
+            <button id="btn-reset" onclick="resetTimer()">Reset</button>
+        </div>
+        <p>(by <a href="https://linktr.ee/aeciopires">aeciopires</a>)</p>
+    </div>
+    <script src="script.js"></script>
+</body>
+</html>
