@@ -37,7 +37,7 @@ COPY --from=builder /out/countdown /app/countdown
 COPY static/ /app/static
 
 # Exposing port of application
-EXPOSE 8000
+EXPOSE 8080
 
 CMD ["./countdown"]
 
