@@ -1,0 +1,152 @@
+// Grafana Alloy pipeline for the local countdown stack.
+// UI with the live pipeline graph: http://localhost:12345
+// Docs: https://grafana.com/docs/alloy/latest/reference/components/
+
+logging {
+  level  = "info"
+  format = "logfmt"
+}
+
+// ------------------------------------------------------------------ traces ---
+// countdown --OTLP/HTTP--> receiver --> batch --> Tempo + Jaeger
+
+otelcol.receiver.otlp "default" {
+  grpc {
+    endpoint = "0.0.0.0:4317"
+  }
+
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+
+  output {
+    traces = [otelcol.processor.batch.default.input]
+  }
+}
+
+otelcol.processor.batch "default" {
+  output {
+    traces = [
+      otelcol.exporter.otlp.tempo.input,
+      otelcol.exporter.otlp.jaeger.input,
+    ]
+  }
+}
+
+otelcol.exporter.otlp "tempo" {
+  client {
+    endpoint = "tempo:4317"
+
+    tls {
+      insecure = true
+    }
+  }
+}
+
+otelcol.exporter.otlp "jaeger" {
+  client {
+    endpoint = "jaeger:4317"
+
+    tls {
+      insecure = true
+    }
+  }
+}
+
+// -------------------------------------------------------------------- logs ---
+// Containers of this compose project --> parse countdown JSON logs --> Loki
+
+discovery.docker "containers" {
+  host             = "unix:///var/run/docker.sock"
+  refresh_interval = "5s" // pick up new containers quickly (default 1m)
+
+  filter {
+    name   = "label"
+    values = ["com.docker.compose.project=countdown-observability"]
+  }
+}
+
+discovery.relabel "containers" {
+  targets = []
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service_name"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_log_stream"]
+    target_label  = "stream"
+  }
+}
+
+loki.source.docker "containers" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.docker.containers.targets
+  relabel_rules = discovery.relabel.containers.rules
+  labels        = {
+    compose_project = "countdown-observability",
+    env             = "docker-compose",
+  }
+  forward_to = [loki.process.countdown.receiver]
+}
+
+loki.process "countdown" {
+  // Only the app logs are JSON from slog; other containers pass through untouched.
+  stage.match {
+    selector = "{service_name=\"countdown\"}"
+
+    // {"time":"...","level":"INFO","msg":"http request","service":"countdown","trace_id":"...",...}
+    stage.json {
+      expressions = {
+        level    = "level",
+        time     = "time",
+        trace_id = "trace_id",
+        span_id  = "span_id",
+        route    = "route",
+      }
+    }
+
+    // Use the timestamp written by the app instead of the ingestion time.
+    stage.timestamp {
+      source = "time"
+      format = "RFC3339Nano"
+    }
+
+    // INFO -> info, so it matches Grafana's log level colors.
+    stage.template {
+      source   = "level"
+      template = "{{ ToLower .Value }}"
+    }
+
+    // Low-cardinality values become labels (indexed).
+    stage.labels {
+      values = {
+        level = "",
+      }
+    }
+
+    // High-cardinality values become structured metadata (queryable, not indexed).
+    stage.structured_metadata {
+      values = {
+        trace_id = "",
+        span_id  = "",
+        route    = "",
+      }
+    }
+  }
+
+  forward_to = [loki.write.default.receiver]
+}
+
+loki.write "default" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

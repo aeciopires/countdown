@@ -1,0 +1,144 @@
+# Local observability stack for countdown: metrics, logs and traces.
+#
+#   make obs-up      # from the repository root (or: docker compose -f observability/docker-compose.yml up -d --build)
+#   make obs-down
+#
+# Data flow:
+#   countdown --/metrics (scrape)--------------------------> Prometheus
+#   countdown --OTLP traces--> Alloy --+--> Tempo  --span metrics (remote write)--> Prometheus
+#                                      +--> Jaeger
+#   countdown stdout (JSON logs) --docker socket--> Alloy --> Loki
+#   Grafana reads Prometheus, Loki, Tempo and Jaeger (with links between them).
+#
+# Every port is bound to 127.0.0.1 only: Grafana runs with anonymous admin access for convenience.
+# Image versions and host ports live in .env (override any of them in the environment).
+
+name: countdown-observability
+
+services:
+  countdown:
+    build:
+      context: ../app
+      args:
+        VERSION: ${COUNTDOWN_VERSION}
+    image: countdown:observability
+    environment:
+      LOG_FORMAT: json
+      LOG_LEVEL: info
+      OTEL_SERVICE_NAME: countdown
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=docker-compose
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    depends_on:
+      - alloy
+    restart: unless-stopped
+
+  # Generates a little traffic so dashboards have data (pages, assets and 404s).
+  loadgen:
+    image: curlimages/curl:${CURL_VERSION}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          for path in / /script.js /style.css /does-not-exist; do
+            curl -s -o /dev/null http://countdown:8080$$path
+          done
+          sleep 2
+        done
+    depends_on:
+      - countdown
+    restart: unless-stopped
+
+  alloy:
+    image: grafana/alloy:${ALLOY_VERSION}
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      # Needed to discover containers and read their logs
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloy-data:/var/lib/alloy/data
+    ports:
+      - "127.0.0.1:${ALLOY_PORT:-12345}:12345" # Alloy UI (pipeline graph)
+    depends_on:
+      - loki
+      - tempo
+      - jaeger
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:${PROMETHEUS_VERSION}
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --web.enable-remote-write-receiver # Tempo metrics-generator pushes span metrics
+      - --enable-feature=exemplar-storage # trace_id exemplars on histograms
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    restart: unless-stopped
+
+  loki:
+    image: grafana/loki:${LOKI_VERSION}
+    command: ["-config.file=/etc/loki/loki.yml"]
+    volumes:
+      - ./loki/loki.yml:/etc/loki/loki.yml:ro
+      - loki-data:/loki
+    ports:
+      - "127.0.0.1:${LOKI_PORT:-3100}:3100"
+    restart: unless-stopped
+
+  tempo:
+    image: grafana/tempo:${TEMPO_VERSION}
+    command: ["-target=all", "-config.file=/etc/tempo/tempo.yml"]
+    volumes:
+      - ./tempo/tempo.yml:/etc/tempo/tempo.yml:ro
+      - tempo-data:/var/tempo
+    ports:
+      - "127.0.0.1:${TEMPO_PORT:-3200}:3200"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+  jaeger:
+    image: jaegertracing/jaeger:${JAEGER_VERSION}
+    # The default all-in-one config receives OTLP on 4317/4318 and keeps traces in memory.
+    ports:
+      - "127.0.0.1:${JAEGER_PORT:-16686}:16686" # Jaeger UI
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:${GRAFANA_VERSION}
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/countdown-overview.json
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      # Same dashboards shipped by the Helm chart (single source of truth)
+      - ../helm-chart/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    depends_on:
+      - prometheus
+      - loki
+      - tempo
+      - jaeger
+    restart: unless-stopped
+
+volumes:
+  alloy-data:
+  prometheus-data:
+  loki-data:
+  tempo-data:
+  grafana-data:

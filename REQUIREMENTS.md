@@ -1,152 +1,101 @@
 <!-- TOC -->
 
-- [General Packages](#general-packages)
-- [asdf](#asdf)
-- [Docker](#docker)
-- [Install Go](#install-go)
-- [Helm](#helm)
-- [Helm Docs](#helm-docs)
-- [Install Kubectl](#install-kubectl)
+- [Supported platforms](#supported-platforms)
+- [Quick start](#quick-start)
+- [Docker and Docker Compose](#docker-and-docker-compose)
+- [mise](#mise)
+- [Tools managed by mise](#tools-managed-by-mise)
+- [Manual installation](#manual-installation)
 
 <!-- TOC -->
 
-# General Packages
+# Supported platforms
 
-Install the follow packages.
+| OS | Versions | Architectures |
+|----|----------|---------------|
+| Ubuntu | 22.04, 24.04, 26.04 | amd64 |
+| macOS | with [Homebrew](https://brew.sh) | amd64 (Intel), arm64 (Apple Silicon) |
 
-Debian/Ubuntu:
-
-```bash
-sudo apt-get install -y vim git make curl net-tools acl pkg-config
-```
-
-# asdf
-
-> Attention!!!
-> To update ``asdf``, ONLY use the following command. If you try to reinstall or update by changing the version in the following commands, it will be necessary to reinstall all plugins/commands installed before, so it is very important to back up the ``$HOME/.asdf`` directory.
+# Quick start
 
 ```bash
-asdf update
+# 1. Install Docker and Docker Compose (see below)
+# 2. Install everything else
+make install-deps
+# 3. Activate mise in your shell (once)
+echo 'eval "$(mise activate bash)"' >> ~/.bashrc   # zsh: ~/.zshrc
+# 4. Open a new terminal and verify
+make check-deps
 ```
 
-Run the following commands:
+`make install-deps` (implemented in [scripts/deps.sh](scripts/deps.sh)):
+
+- **Ubuntu**: installs `git make curl wget gpg ca-certificates tar gzip` with `apt-get`, adds the official signed [mise APT repository](https://mise.jdx.dev/installing-mise.html#apt) and installs `mise`.
+- **macOS**: installs `git` and `mise` with Homebrew (Homebrew must already be installed).
+- Runs `mise trust` and `mise install` to install the tools pinned in [mise.toml](mise.toml).
+
+`make check-deps` verifies the platform, base packages, Docker (daemon, `buildx`, Compose) and every mise-managed tool, and exits with an error if anything is missing.
+
+Set `SKIP_OS_CHECK=1` to try on an unsupported platform at your own risk.
+
+# Docker and Docker Compose
+
+Docker is **not** installed by `make install-deps`.
+
+Ubuntu:
 
 ```bash
-ASDF_VERSION="v0.15.0"
-git clone https://github.com/asdf-vm/asdf.git ~/.asdf --branch $ASDF_VERSION
-
-# Adicionando no $HOME/.bashrc
-echo ". \"\$HOME/.asdf/asdf.sh\"" >> ~/.bashrc
-echo ". \"\$HOME/.asdf/completions/asdf.bash\"" >> ~/.bashrc
-source ~/.bashrc
+curl -fsSL https://get.docker.com -o get-docker.sh
+sudo sh get-docker.sh
+# Using docker without sudo (log out and in again afterwards)
+sudo usermod -aG docker $USER
 ```
 
-Reference: https://asdf-vm.com/guide/introduction.html
+The script installs Docker Engine, the `buildx` plugin and the Docker Compose plugin (`docker compose`).
 
-# Docker
+macOS: install [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/) (includes `buildx` and Compose).
 
-Install Docker following commands.
+References:
 
-```bash
-curl -fsSL https://get.docker.com -o get-docker.sh;
-sudo sh get-docker.sh;
-# Using docker without sudo
-sudo usermod -aG docker $USER;
-sudo setfacl -m user:$USER:rw /var/run/docker.sock
-```
-
-Reference: https://docs.docker.com/engine/install/linux-postinstall/#configure-docker-to-start-on-boot
-
-For more information about Docker Compose visit:
-
-- https://docs.docker.com
+- https://docs.docker.com/engine/install/
+- https://docs.docker.com/engine/install/linux-postinstall/
+- https://docs.docker.com/compose/install/
 - http://blog.aeciopires.com/primeiros-passos-com-docker
 
-# Install Go
+# mise
 
-Run the following commands to install Go.
+[mise](https://mise.jdx.dev) installs and switches tool versions per project (it replaces `asdf`). When you `cd` into this repository, the versions from `mise.toml` are activated automatically.
 
-```bash
-VERSION=1.25.5
-
-mkdir -p $HOME/go/bin
-
-cd /tmp
-curl -L https://go.dev/dl/go$VERSION.linux-amd64.tar.gz -o go.tar.gz
-
-sudo rm -rf /usr/local/go 
-sudo tar -C /usr/local -xzf go.tar.gz
-rm /tmp/go.tar.gz
-
-export GOPATH=$HOME/go
-export PATH=$PATH:/usr/local/go/bin:$GOPATH/bin
-
-go version
-
-echo "GOPATH=$HOME/go" >> ~/.bashrc
-echo "PATH=\$PATH:/usr/local/go/bin:\$GOPATH/bin" >> ~/.bashrc
-```
-
-More informations: https://go.dev/doc/
-
-# Helm
-
-Execute these commands to install helm.
+Useful commands:
 
 ```bash
-VERSION="3.19.0"
-
-asdf plugin list all | grep helm
-asdf plugin add helm https://github.com/Antiarchitect/asdf-helm.git
-asdf latest helm
-
-asdf install helm $VERSION
-asdf list helm
-
-asdf global helm $VERSION
-asdf list helm
+mise ls --current      # tools and versions used in this directory
+mise install           # install what is missing
+mise latest helm       # latest available version of a tool
+mise upgrade --bump    # upgrade tools and update mise.toml
+mise self-update       # update mise itself (if not installed via apt/brew)
 ```
 
-# Helm Docs
+Documentation: https://mise.jdx.dev/getting-started.html
 
-Run the following commands to install ``helm-docs``.
+# Tools managed by mise
+
+| Tool | Used for |
+|------|----------|
+| `go` | Building and testing the app |
+| `golangci-lint` | Go linter (`make app-lint`) |
+| `helm` (v4) | Linting, rendering and installing the chart. **Helm 3 is not supported** |
+| `helm-docs` | Generating `helm-chart/README.md` from `values.yaml` |
+| `kubectl` | Interacting with Kubernetes clusters |
+| `trivy` | Scanning the Docker image for vulnerabilities |
+
+The exact versions live in [mise.toml](mise.toml). When updating Go, also update `app/go.mod` and `GO_VERSION` in `app/Dockerfile`.
+
+# Manual installation
+
+If you prefer not to use `make install-deps`, install mise following https://mise.jdx.dev/installing-mise.html and run from the repository root:
 
 ```bash
-VERSION="1.14.2"
-
-asdf plugin list all | grep helm-docs
-asdf plugin add helm-docs https://github.com/sudermanjr/asdf-helm-docs.git
-asdf latest helm-docs
-
-asdf install helm-docs $VERSION
-asdf list helm-docs
-
-asdf global helm-docs $VERSION
-asdf list helm-docs
+mise trust
+mise install
 ```
-
-Documentation: https://github.com/norwoodj/helm-docs 
-
-The documentation generated by ``helm-docs`` is based on the contents of the ``values.yaml``, ``README.md.gotmpl`` and ``Chart.yaml`` file. It tries to overwrite the contents of the ``README.md`` file within the chart directory.
-
-# Install Kubectl
-
-Simple shell function for Kubectl installation in Linux 64 bits. Copy and paste this code:
-
-```bash
-VERSION_OPTION_1="1.34.3"
-
-asdf plugin list all | grep kubectl
-asdf plugin add kubectl https://github.com/asdf-community/asdf-kubectl.git
-asdf latest kubectl
-
-asdf install kubectl $VERSION_OPTION_1
-asdf list kubectl
-
-asdf global kubectl $VERSION_OPTION_1
-asdf list kubectl
-```
-
-Kubectl documentation:
-
-https://kubernetes.io/docs/reference/kubectl/overview/

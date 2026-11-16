@@ -39,9 +39,18 @@ git checkout -b BRANCH_NAME
 git branch
 ```
 
-- Make your changes and tests to the new branch. See the section [Build image](README.md#build-image).
-- Update the [app/Makefile](app/Makefile) file. See the section [Build image](README.md#build-image).
+- Make your changes and tests to the new branch. Before committing, run:
+
+```bash
+make check-deps
+make app-test app-lint      # if you changed app/
+make chart-lint chart-docs  # if you changed helm-chart/
+```
+
+- If you are releasing a new image, bump `VERSION` in the [app/Makefile](app/Makefile) file. See the section [Build image](README.md#build-image).
+- If you changed the chart, bump `version` in [helm-chart/Chart.yaml](helm-chart/Chart.yaml) (and `appVersion`/`image.tag` when pointing at a new image).
 - Update the [app/CHANGELOG.md](app/CHANGELOG.md) file.
+- To understand how the project works, read the [docs/](docs/README.md).
 - Commit the changes to the branch.
 - Push files to repository remote with command:
 

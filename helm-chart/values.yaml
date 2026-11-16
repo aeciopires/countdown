@@ -10,46 +10,95 @@ updateStrategy:
     maxSurge: 6
     maxUnavailable: 0
 
-# Docker images of example
-# https://hub.docker.com/r/yeasy/simple-web
-# https://hub.docker.com/r/paulbouwer/hello-kubernetes/
-# https://github.com/paulbouwer/hello-kubernetes
-
 image:
   # -- Docker image name
   repository: aeciopires/countdown
   # -- Pull policy of Docker image
   pullPolicy: IfNotPresent
-  # -- Docker image tag
-  tag: "1.0.0"
+  # -- Docker image tag. If empty, the chart `appVersion` is used
+  tag: "1.1.0"
 
 # -- List of dockerconfig secrets names to use when pulling images
 imagePullSecrets: []
 
+# -- Override the chart name
 nameOverride: ""
+# -- Override the full name of the resources
 fullnameOverride: ""
+
+# Application settings (rendered as environment variables of the container)
+app:
+  # -- Log format (`LOG_FORMAT`): `json` (structured, recommended for Loki) or `text`
+  logFormat: json
+  # -- Log level (`LOG_LEVEL`): `debug`, `info`, `warn` or `error`. Probe/scrape requests are logged at `debug`
+  logLevel: info
+  # -- Time the pod keeps serving while reporting not-ready after SIGTERM (`SHUTDOWN_DELAY`)
+  shutdownDelay: 5s
+
+# -- Seconds Kubernetes waits after SIGTERM before killing the pod. Must be greater than `app.shutdownDelay` + 10s
+terminationGracePeriodSeconds: 30
+
+# OpenTelemetry tracing (OTLP/HTTP). Spans can be sent to an OpenTelemetry Collector, Grafana Alloy,
+# Tempo or Jaeger. Any other standard `OTEL_*` variable can be set through `extraEnv`.
+opentelemetry:
+  # -- Enable tracing
+  enabled: false
+  # -- OTLP/HTTP endpoint (`OTEL_EXPORTER_OTLP_ENDPOINT`), e.g. `http://alloy.monitoring:4318`
+  endpoint: ""
+  # -- Service name (`OTEL_SERVICE_NAME`). Defaults to the chart name
+  serviceName: ""
+  # -- Sampler (`OTEL_TRACES_SAMPLER`)
+  sampler: parentbased_traceidratio
+  # -- Sampler argument (`OTEL_TRACES_SAMPLER_ARG`): fraction of new traces to keep
+  samplerArg: "1.0"
+  # -- Extra resource attributes (`OTEL_RESOURCE_ATTRIBUTES`). The release namespace and pod name are always added
+  resourceAttributes: ""
+
+# Grafana dashboards (Overview, Logs and Traces) as ConfigMaps for the Grafana sidecar
+# (kube-prometheus-stack / grafana chart with `sidecar.dashboards.enabled=true`)
+grafanaDashboards:
+  # -- Create one ConfigMap per dashboard in `dashboards/`
+  enabled: false
+  # -- Namespace of the ConfigMaps. Defaults to the release namespace
+  namespace: ""
+  # -- Labels watched by the Grafana sidecar
+  labels:
+    grafana_dashboard: "1"
+  # -- Annotations of the ConfigMaps (`grafana_folder` sets the folder when the sidecar has `folderAnnotation` configured)
+  annotations:
+    grafana_folder: Countdown
+
+# -- Extra environment variables for the container (list of `EnvVar` objects)
+extraEnv: []
+#  - name: TZ
+#    value: America/Sao_Paulo
 
 # -- Pod annotations configurations
 podAnnotations: {}
 
-# -- Pod security configurations
-podSecurityContext: {}
-  # fsGroup: 2000
+# -- Pod security configurations. The image runs as the unprivileged user 65534 (nobody)
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65534
+  runAsGroup: 65534
+  seccompProfile:
+    type: RuntimeDefault
 
-# -- Security context configurations
-securityContext: {}
-  # capabilities:
-  #   drop:
-  #   - ALL
-  # readOnlyRootFilesystem: true
-  # runAsNonRoot: true
-  # runAsUser: 1000
+# -- Container security context configurations
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
 
 service:
   # -- Type of service in Kubernetes cluster
   type: NodePort
   # -- Port of service in Kubernetes cluster
   port: 80
+  # -- Static IP for the load balancer (only used when `service.type` is `LoadBalancer`)
+  loadBalancerIP: ""
   # -- Create GCP Backend and Frontend Config
   createGcpBackendAndFrontendConfig: false
   # -- Annotations of service
@@ -65,6 +114,7 @@ ingress:
   createCertManagerIssuer: false
   # -- Email for Cert Manager Issue
   certManagerIssueEmail: "CHANGE_HERE"
+  # -- IngressClass name (e.g. nginx, alb, gce). Preferred over the deprecated `kubernetes.io/ingress.class` annotation
   className: ""
   # -- Ingress annotations
   annotations:
@@ -122,14 +172,15 @@ autoscaling:
   targetCPUUtilizationPercentage: 80
   # targetMemoryUtilizationPercentage: 80
 
-# -- Health check on creation pod
+# -- Readiness check: `/ready` answers 503 before startup completes and while the pod is shutting down,
+# so the pod stops receiving traffic before its connections are closed
 readinessProbe:
-  # -- Path of health check of application
-  path: /health
+  # -- Path of the readiness endpoint of the application
+  path: /ready
   # -- Number of seconds after the container has started before readiness
-  initialDelaySeconds: 5
-  # -- Specifies that the kubelet should perform a liveness probe every N seconds
-  periodSeconds: 30
+  initialDelaySeconds: 2
+  # -- Specifies that the kubelet should perform a readiness probe every N seconds
+  periodSeconds: 10
   # -- Number of seconds after which the probe times out
   timeoutSeconds: 5
   # -- Minimum consecutive successes for the probe to be considered successful after having failed
@@ -137,11 +188,11 @@ readinessProbe:
   # -- When a probe fails, Kubernetes will try failureThreshold times before giving up.
   # Giving up in case of liveness probe means restarting the container.
   # In case of readiness probe the Pod will be marked Unready
-  failureThreshold: 3
+  failureThreshold: 2
 
-# -- Healh check continuos
+# -- Liveness check: `/health` answers 200 while the process can serve HTTP
 livenessProbe:
-  # -- Path of health check of application
+  # -- Path of the liveness endpoint of the application
   path: /health
   # -- Number of seconds after the container has started before liveness
   initialDelaySeconds: 5
@@ -173,19 +224,31 @@ affinity: {}
 #      - countdown
 #      topologyKey: kubernetes.io/hostname
 
-# -- Service monitor configurations
+# -- Service monitor configurations (requires the Prometheus Operator CRDs)
 serviceMonitor:
+  # -- Create a ServiceMonitor
   enabled: false
+  # -- Extra labels for the ServiceMonitor (e.g. `release: kube-prometheus-stack`)
   additionalLabels: {}
+  # -- Path of the metrics endpoint
   path: "/metrics"
+  # -- Scrape interval
   interval: "30s"
+  # -- Scrape timeout
   scrapeTimeout: "10s"
-  namespace: "countdown"
+  # -- Keep the labels from the scraped metrics
+  honorLabels: false
+  # -- Namespace of the ServiceMonitor. If empty, the release namespace is used
+  namespace: ""
+  # -- Namespace selector. If empty, the release namespace is used
   namespaceSelector: {}
 
-# -- Extra arbitrary Kubernetes manifests to deploy within the release
+# -- Extra arbitrary Kubernetes manifests to deploy within the release (templates are rendered with `tpl`)
 extraManifests: []
 
+# -- PodDisruptionBudget configurations
 pdb:
+  # -- Create a PodDisruptionBudget (only limits disruptions when there is more than one replica)
   enabled: false
+  # -- Maximum number/percentage of unavailable pods during voluntary disruptions
   maxUnavailable: 25%

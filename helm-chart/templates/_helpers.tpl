@@ -49,3 +49,15 @@ Selector labels
 app.kubernetes.io/name: {{ include "countdown.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
+
+{{/*
+Renders a value that may contain templates.
+Usage: {{ include "countdown.tools.render" (dict "value" .Values.path.to.value "context" $) }}
+*/}}
+{{- define "countdown.tools.render" -}}
+{{- if typeIs "string" .value }}
+{{- tpl .value .context }}
+{{- else }}
+{{- tpl (.value | toYaml) .context }}
+{{- end }}
+{{- end }}

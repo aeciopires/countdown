@@ -1,4 +1,3 @@
-{{- $loadbalancerIP  := .Values.service.loadBalancerIP -}}
 apiVersion: v1
 kind: Service
 metadata:
@@ -11,8 +10,8 @@ metadata:
   {{- end }}
 spec:
   type: {{ .Values.service.type }}
-  {{- with .Values.service.loadBalancerIP }}
-  loadBalancerIP: {{ $loadbalancerIP }}
+  {{- if and (eq .Values.service.type "LoadBalancer") .Values.service.loadBalancerIP }}
+  loadBalancerIP: {{ .Values.service.loadBalancerIP }}
   {{- end }}
   ports:
     - port: {{ .Values.service.port }}

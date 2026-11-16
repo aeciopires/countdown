@@ -416,3 +416,10 @@ FodyWeavers.xsd
 *.msix
 *.msm
 *.msp
+
+# Helm chart build artifacts
+helm-chart/packages/
+helm-chart/.helm/
+
+# Pinned image versions and ports of the observability stack (no secrets)
+!observability/.env

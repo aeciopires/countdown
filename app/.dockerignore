@@ -1,0 +1,7 @@
+bin/
+images/
+*_test.go
+*.md
+Makefile
+Dockerfile
+.dockerignore

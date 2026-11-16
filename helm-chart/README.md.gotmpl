@@ -5,24 +5,35 @@
 
 # Prerequisites
 
-- Install the kubectl, helm and helm-docs commands following the instructions of the file [REQUIREMENTS.md](../REQUIREMENTS.md).
+- **Helm 4** (Helm 3 is no longer supported) and Kubernetes **{{ template "chart.kubeVersion" . }}**.
+- Install `kubectl`, `helm` and `helm-docs` with `make install-deps` (versions pinned in [mise.toml](../mise.toml)). See [REQUIREMENTS.md](../REQUIREMENTS.md).
+- New to Helm/Kubernetes? Read [docs/07-kubernetes-helm.md](../docs/07-kubernetes-helm.md).
+
+# Development
+
+```bash
+make lint       # helm lint --strict (default values and all optional features)
+make template   # render the templates locally
+make gen-docs   # regenerate this README from values.yaml and README.md.gotmpl
+make package    # package the chart into packages/
+```
 
 # Installing the Chart
 
 - Access a Kubernetes cluster.
 
-- Change the values according to the need of the environment in ``{{ template "chart.name" . }}/values.yaml`` file. The [Parameters](#parameters) section lists the parameters that can be configured during installation.
+- Change the values according to the need of the environment in ``helm-chart/values.yaml`` file. The [Parameters](#parameters) section lists the parameters that can be configured during installation.
 
-- Test the installation with command:
+- Test the installation with command (from the repository root):
 
 ```bash
-helm upgrade --install {{ template "chart.name" . }} -f {{ template "chart.name" . }}/values.yaml {{ template "chart.name" . }}/ -n {{ template "chart.name" . }} --create-namespace --dry-run
+helm upgrade --install {{ template "chart.name" . }} -f helm-chart/values.yaml helm-chart/ -n {{ template "chart.name" . }} --create-namespace --dry-run=client
 ```
 
 - To install/upgrade the chart with the release name `{{ template "chart.name" . }}`:
 
 ```bash
-helm upgrade --install {{ template "chart.name" . }} -f {{ template "chart.name" . }}/values.yaml {{ template "chart.name" . }}/ -n {{ template "chart.name" . }} --create-namespace
+helm upgrade --install {{ template "chart.name" . }} -f helm-chart/values.yaml helm-chart/ -n {{ template "chart.name" . }} --create-namespace
 ```
 
 Create a port-forward with the follow command:
@@ -47,6 +58,6 @@ The command removes all the Kubernetes components associated with the chart and 
 
 The following tables lists the configurable parameters of the chart and their default values.
 
-Change the values according to the need of the environment in ``{{ template "chart.name" . }}/values.yaml`` file.
+Change the values according to the need of the environment in ``helm-chart/values.yaml`` file.
 
 {{ template "chart.valuesTable" . }}

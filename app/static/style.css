@@ -4,8 +4,10 @@ body {
     display: flex;
     justify-content: center;
     align-items: center;
-    height: 100vh;
+    min-height: 100vh;
     margin: 0;
+    padding: 1rem;
+    box-sizing: border-box;
     color: white;
 }
 
@@ -15,15 +17,23 @@ body {
     border-radius: 15px;
     box-shadow: 0 10px 25px rgba(0,0,0,0.5);
     text-align: center;
-    width: 1000px;
+    width: 100%;
+    max-width: 1000px;
+    box-sizing: border-box;
 }
 
+a { color: #f1c40f; }
+
 .display {
-    font-size: 12rem;
+    font-size: clamp(3rem, 15vw, 12rem);
     font-weight: bold;
     margin: 20px 0;
-    font-variant-numeric: tabular-nums; /* Mantém os números alinhados */
+    font-variant-numeric: tabular-nums; /* Keeps the digits aligned */
     color: #e74c3c;
+}
+
+.display.finished {
+    color: #f1c40f;
 }
 
 .inputs {
@@ -31,6 +41,10 @@ body {
     justify-content: center;
     gap: 10px;
     margin-bottom: 20px;
+}
+
+.inputs[hidden] {
+    display: none;
 }
 
 .input-group {

@@ -3,14 +3,16 @@ apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
   name: {{ include "countdown.fullname" . }}
+  labels:
+    {{- include "countdown.labels" . | nindent 4 }}
 spec:
+  {{- /* Only limit disruptions when there is more than one replica, so a single pod never blocks node drains */}}
   {{- if and (not .Values.autoscaling.enabled) (gt (.Values.replicaCount | int) 1) }}
   maxUnavailable: {{ .Values.pdb.maxUnavailable }}
-  {{- else if and (.Values.autoscaling.enabled) (gt (.Values.autoscaling.minReplicas | int) 1) }}
+  {{- else if and .Values.autoscaling.enabled (gt (.Values.autoscaling.minReplicas | int) 1) }}
   maxUnavailable: {{ .Values.pdb.maxUnavailable }}
   {{- end }}
   selector:
     matchLabels:
-      app.kubernetes.io/instance: {{ .Release.Name }}
-      app.kubernetes.io/name: {{ include "countdown.name" . }}
+      {{- include "countdown.selectorLabels" . | nindent 6 }}
 {{- end }}

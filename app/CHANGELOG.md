@@ -3,9 +3,51 @@
 <!-- TOC -->
 
 - [Changelog](#changelog)
+- [v1.1.0](#v110)
 - [v1.0.0](#v100)
 
 <!-- TOC -->
+
+# v1.1.0
+
+Date: 11/16/2026
+
+App:
+
+- Updated Go to 1.27.4 and all Go modules (`prometheus/client_golang` 1.25.0); `client_golang` is now a direct dependency.
+- Server rewritten with modern Go practices: dedicated `ServeMux` with method-aware routes (`GET /health`, `GET /metrics`, `GET /`), HTTP timeouts (fixes Slowloris exposure), graceful shutdown on SIGTERM/SIGINT, `log/slog` structured logs, `cmp.Or` for the `PORT` default and handled write errors.
+- Added automated tests (`main_test.go`, `observability_test.go`).
+- New readiness endpoint `GET /ready` (503 while starting and during shutdown); on SIGTERM the server reports not-ready for `SHUTDOWN_DELAY` (default 5s) before draining connections. `/health` remains the liveness endpoint.
+- Logs are now structured **JSON** by default (`LOG_FORMAT=json|text`, `LOG_LEVEL`), with one access-log line per request (`method`, `path`, `route`, `status`, `duration_ms`, ...) and `trace_id`/`span_id` for correlation. Probe/scrape requests are logged at DEBUG.
+- OpenTelemetry tracing over OTLP/HTTP, enabled through the standard `OTEL_*` variables; probes and `/metrics` are not traced.
+- New metrics `countdown_http_request_duration_seconds` (histogram by method/route/code, with `trace_id` exemplars) and `countdown_build_info`; `/metrics` uses the OpenMetrics format. The version is embedded at build time (`-X main.version`).
+- Code split into `main.go`, `handlers.go` and `observability.go`.
+- Frontend fixes: starting a new run during the "Finish!" message no longer gets reset; drift-free timer based on an absolute end time; negative inputs are ignored; single reused `AudioContext`; event listeners instead of inline `onclick`; responsive layout and accessibility improvements.
+
+Container:
+
+- Builder image `golang:1.27.4-alpine3.24`; dependency layer caching; `-trimpath -ldflags="-s -w"`.
+- Fixed `linux/arm/v6` image containing an ARMv7 binary (`GOARM` now follows `TARGETVARIANT`).
+- Runs as non-root user `65534`; OCI labels; removed unnecessary copy of `static/` (already embedded); added `.dockerignore`.
+
+Tooling:
+
+- Added `mise.toml` pinning Go, golangci-lint, Helm 4, helm-docs, kubectl and Trivy (replaces asdf).
+- Added `make check-deps` and `make install-deps` (Ubuntu 22.04/24.04/26.04 amd64 and macOS amd64/arm64).
+- New Docker Compose observability stack in `observability/` (Grafana 13.3.1, Prometheus 3.16.0, Loki 3.7.10, Tempo 3.1.1, Jaeger 2.20.0, Grafana Alloy 1.22.0) with integrated datasources, plus `make obs-*` targets. Jaeger is pinned to 2.20.x because 2.21+ removed the v1 HTTP API used by Grafana.
+- New Grafana dashboards (Overview, Logs, Traces) in `helm-chart/dashboards/`.
+- Makefiles no longer require `.ONESHELL`/GNU make 4 (work with macOS make 3.81); `requirements` no longer runs on every make invocation; `docker login` no longer passes the password on the command line; buildx builder is reused; both tags are pushed in a single build.
+
+Helm chart (1.1.0):
+
+- Requires Helm 4 and Kubernetes 1.25+.
+- Fixed `extraManifests` (referenced a non-existent `zabbix.tools.render` helper).
+- Readiness probe uses `/ready`; new `app.*` (log format/level, shutdown delay), `terminationGracePeriodSeconds`, `opentelemetry.*` and `grafanaDashboards.*` values (dashboards as ConfigMaps for the Grafana sidecar).
+- HPA always `autoscaling/v2`; Ingress always `networking.k8s.io/v1`; NOTES.txt uses the release namespace; ServiceMonitor defaults to the release namespace; removed empty `env:` key (new `extraEnv` value); hardened default security context; `image.tag` falls back to `appVersion`.
+
+Documentation:
+
+- Added beginner-friendly documentation in `docs/` (analogies + Mermaid diagrams) and updated README/REQUIREMENTS/CONTRIBUTING.
 
 # v1.0.0
 

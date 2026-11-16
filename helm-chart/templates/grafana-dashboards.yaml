@@ -1,0 +1,27 @@
+{{- /*
+One ConfigMap per dashboard in dashboards/*.json, picked up by the Grafana sidecar.
+The same files are mounted by observability/docker-compose.yml (single source of truth).
+*/}}
+{{- if .Values.grafanaDashboards.enabled }}
+{{- range $path, $_ := .Files.Glob "dashboards/*.json" }}
+{{- $name := base $path | trimSuffix ".json" | trimPrefix "countdown-" }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ printf "%s-dashboard-%s" (include "countdown.fullname" $) $name | trunc 63 | trimSuffix "-" }}
+  namespace: {{ $.Values.grafanaDashboards.namespace | default $.Release.Namespace }}
+  labels:
+    {{- include "countdown.labels" $ | nindent 4 }}
+    {{- with $.Values.grafanaDashboards.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- with $.Values.grafanaDashboards.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+data:
+  {{ base $path }}: |-
+    {{- $.Files.Get $path | nindent 4 }}
+{{- end }}
+{{- end }}

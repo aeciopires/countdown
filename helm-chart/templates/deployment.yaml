@@ -11,10 +11,10 @@ spec:
   selector:
     matchLabels:
       {{- include "countdown.selectorLabels" . | nindent 6 }}
-{{- with .Values.updateStrategy }}
+  {{- with .Values.updateStrategy }}
   strategy:
     {{- toYaml . | nindent 4 }}
-{{- end }} 
+  {{- end }}
   template:
     metadata:
       {{- with .Values.podAnnotations }}
@@ -30,12 +30,43 @@ spec:
       {{- end }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
       containers:
         - name: {{ .Chart.Name }}
           env:
+            - name: LOG_FORMAT
+              value: {{ .Values.app.logFormat | quote }}
+            - name: LOG_LEVEL
+              value: {{ .Values.app.logLevel | quote }}
+            - name: SHUTDOWN_DELAY
+              value: {{ .Values.app.shutdownDelay | quote }}
+            {{- with .Values.opentelemetry }}
+            {{- if .enabled }}
+            {{- if not .endpoint }}
+            {{- fail "opentelemetry.endpoint is required when opentelemetry.enabled=true" }}
+            {{- end }}
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ .endpoint | quote }}
+            - name: OTEL_SERVICE_NAME
+              value: {{ .serviceName | default (include "countdown.name" $) | quote }}
+            - name: OTEL_TRACES_SAMPLER
+              value: {{ .sampler | quote }}
+            - name: OTEL_TRACES_SAMPLER_ARG
+              value: {{ .samplerArg | quote }}
+            - name: K8S_POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: {{ list (printf "k8s.namespace.name=%s,k8s.pod.name=$(K8S_POD_NAME)" $.Release.Namespace) .resourceAttributes | compact | join "," | quote }}
+            {{- end }}
+            {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
             - name: http
@@ -61,7 +92,6 @@ spec:
             failureThreshold: {{ .Values.readinessProbe.failureThreshold }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
-
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
