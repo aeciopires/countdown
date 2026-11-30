@@ -10,15 +10,33 @@ ROOT_DIR := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
 	app-build app-test app-lint app-run app-image \
 	chart-lint chart-template chart-docs chart-package
 
+##@ General
+
+# Self-documented help. To show a new target in the help, add a comment
+# starting with "##" on the line of the target ("target: ## Description").
+# "##@ Name" starts a new section. Variables that can be overridden from the
+# command line are documented with a "## Description" line just above the
+# "VAR ?= value" line (a comment on the same line would add spaces to the
+# value). Plain explanations use a single "#".
 help: ## Show this help
-	@grep -hE '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | \
-		awk 'BEGIN {FS = ":.*## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
+	@awk 'BEGIN { FS = ":.*## " } \
+		/^##@/ { printf "\n\033[1m%s\033[0m\n", substr($$0, 5); next } \
+		/^[a-zA-Z0-9_.-]+:.*## / { printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
+	@awk '/^## / { desc = substr($$0, 4); next } \
+		/^[A-Z_][A-Z0-9_]* *[?]=/ && desc != "" { n = split($$0, kv, / *[?]= */); def = (n > 1 && kv[2] != "") ? kv[2] : "empty"; \
+			if (def ~ /[$$][(](shell|if) /) def = "computed, see the Makefile"; \
+			if (!found++) printf "\n\033[1mVariables (override with make TARGET VAR=value)\033[0m\n"; \
+			printf "  \033[36m%-16s\033[0m %s (default: %s)\n", kv[1], desc, def } \
+		{ desc = "" }' $(MAKEFILE_LIST)
+	@printf "\nUsage: make \033[36mTARGET\033[0m [VAR=value]\n"
 
 check-deps: ## Check OS, base packages, Docker/Compose and the tools pinned in mise.toml
 	@bash "$(ROOT_DIR)/scripts/deps.sh" check
 
 install-deps: ## Install base packages, mise and the tools pinned in mise.toml (Docker is installed separately)
 	@bash "$(ROOT_DIR)/scripts/deps.sh" install
+
+##@ Application (app/)
 
 app-build: ## Build the Go binary (app/bin/countdown)
 	@$(MAKE) -C app build
@@ -35,6 +53,8 @@ app-run: ## Run the app locally on :8080
 app-image: ## Build/push the multi-arch Docker image and scan it with Trivy
 	@$(MAKE) -C app image
 
+##@ Helm chart (helm-chart/)
+
 chart-lint: ## Lint the Helm chart
 	@$(MAKE) -C helm-chart lint
 
@@ -47,7 +67,7 @@ chart-docs: ## Regenerate helm-chart/README.md with helm-docs
 chart-package: ## Package the Helm chart into helm-chart/packages/
 	@$(MAKE) -C helm-chart package
 
-#---------------------------------------------------------------- observability
+##@ Observability stack
 # Local stack: Grafana, Prometheus, Loki, Tempo, Jaeger and Alloy (see docs/09-observability-stack.md)
 
 COMPOSE := docker compose -f $(ROOT_DIR)/observability/docker-compose.yml

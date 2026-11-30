@@ -104,3 +104,5 @@ Templates target only current APIs (`autoscaling/v2`, `networking.k8s.io/v1`, `p
 ## Contribution workflow
 
 Fork-and-PR against `main` (see `CONTRIBUTING.md`): branch off `main`, make changes, update `app/CHANGELOG.md`, push to your fork, open a PR. `REQUIREMENTS.md` documents local tool setup via mise (`make install-deps`) and the separate Docker/Compose install.
+
+**Makefile help:** `make help` (the default goal) of every Makefile (root, `app/` and `helm-chart/`) is self-documented: it lists the targets by section and the overridable variables, read from the `## Description` comments. Put `## Description` on the line of a new target (`##@ Name` starts a section) and on the line above a new overridable `VAR ?= value` (on the same line the comment adds spaces to the value); plain explanations use a single `#`.
