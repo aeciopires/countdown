@@ -90,11 +90,11 @@ Loki **indexes labels**, so they must have few values: `service_name`, `containe
 
 | Component | Version | Notes |
 |-----------|---------|-------|
-| Grafana | 13.3.1 | |
+| Grafana | 13.4.0 | |
 | Prometheus | v3.16.0 | `exemplar-storage` and remote-write receiver enabled |
-| Loki | 3.7.10 | |
-| Tempo | 3.1.1 | |
-| Grafana Alloy | v1.22.0 | Replaces Promtail (end-of-life) and acts as OTLP collector |
+| Loki | 3.7.11 | |
+| Tempo | 3.1.2 | |
+| Grafana Alloy | v1.22.1 | Replaces Promtail (end-of-life) and acts as OTLP collector |
 | Jaeger | 2.20.0 | **Pinned on purpose:** Jaeger ≥ 2.21 removed the v1 HTTP API (`/api/services`, `/api/traces`) that Grafana's Jaeger datasource uses. Upgrade once Grafana supports the Jaeger API v3. |
 
 Check for new releases with `make obs-versions`, then edit `observability/.env`.
