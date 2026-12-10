@@ -4,7 +4,7 @@
 
 # Change the value according to new releases
 ## Version of the application and tag of the Docker image
-VERSION ?= 1.1.0
+VERSION ?= 1.2.0
 
 ## Name of the application, binary and local container
 APP_NAME     ?= countdown

@@ -3,13 +3,13 @@
 <!-- TOC -->
 
 - [Changelog](#changelog)
-- [Unreleased](#unreleased)
+- [v1.2.0](#v120)
 - [v1.1.0](#v110)
 - [v1.0.0](#v100)
 
 <!-- TOC -->
 
-# Unreleased
+# v1.2.0
 
 Date: 12/10/2026
 

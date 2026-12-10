@@ -1,6 +1,6 @@
 # countdown
 
-![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square)  ![Version: 1.1.0](https://img.shields.io/badge/Version-1.1.0-informational?style=flat-square)
+![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square)  ![Version: 1.2.0](https://img.shields.io/badge/Version-1.2.0-informational?style=flat-square)
 
 Helm chart of example for deploy countdown (requires Helm 4)
 
@@ -77,7 +77,7 @@ Change the values according to the need of the environment in ``helm-chart/value
 | grafanaDashboards.namespace | string | `""` | Namespace of the ConfigMaps. Defaults to the release namespace |
 | image.pullPolicy | string | `"IfNotPresent"` | Pull policy of Docker image |
 | image.repository | string | `"aeciopires/countdown"` | Docker image name |
-| image.tag | string | `"1.1.0"` | Docker image tag. If empty, the chart `appVersion` is used |
+| image.tag | string | `"1.2.0"` | Docker image tag. If empty, the chart `appVersion` is used |
 | imagePullSecrets | list | `[]` | List of dockerconfig secrets names to use when pulling images |
 | ingress.annotations | string | `nil` | Ingress annotations |
 | ingress.certManagerIssueEmail | string | `"CHANGE_HERE"` | Email for Cert Manager Issue |
