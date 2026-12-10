@@ -9,14 +9,14 @@
 
 [tools]
 # Go toolchain used to build/test the app (keep in sync with app/go.mod and app/Dockerfile)
-go = "1.27.4"
+go = "1.27.5"
 # Go linter
-golangci-lint = "2.15.0"
+golangci-lint = "2.16.0"
 # Helm 4 (Helm 3 is no longer supported by this repository)
-helm = "4.3.2"
+helm = "4.3.3"
 # Generates helm-chart/README.md from values.yaml
-helm-docs = "1.14.2"
+helm-docs = "1.15.1"
 # Kubernetes CLI
-kubectl = "1.37.2"
+kubectl = "1.37.4"
 # Vulnerability scanner for container images
-trivy = "0.76.2"
+trivy = "0.77.0"

@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1
 
 # Keep in sync with ../mise.toml and go.mod
-ARG GO_VERSION=1.27.4
-ARG ALPINE_VERSION=3.24
+ARG GO_VERSION=1.27.5
+ARG ALPINE_VERSION=3.25
 
 #---------------------------------- Builder stage
 FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine${ALPINE_VERSION} AS builder

@@ -3,10 +3,24 @@
 <!-- TOC -->
 
 - [Changelog](#changelog)
+- [v1.2.0](#v120)
 - [v1.1.0](#v110)
 - [v1.0.0](#v100)
 
 <!-- TOC -->
+
+# v1.2.0
+
+Date: 12/10/2026
+
+App:
+
+- Updated Go to 1.27.5 (`mise.toml` and `GO_VERSION` in the `Dockerfile`), the builder image to Alpine 3.25 and all Go modules (OpenTelemetry 1.48.0, `otelhttp` 0.73.0, `grpc` 1.85.1, `golang.org/x/net` 0.65.0).
+
+Tools and observability stack:
+
+- golangci-lint 2.16.0, Helm 4.3.3, helm-docs 1.15.1, kubectl 1.37.4 and Trivy 0.77.0 in `mise.toml`.
+- Grafana 13.4.0, Loki 3.7.11, Tempo 3.1.2, Alloy v1.22.1 and curl 8.24.0 in `observability/.env` (Jaeger stays on 2.20.0).
 
 # v1.1.0
 
