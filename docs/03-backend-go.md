@@ -131,7 +131,7 @@ cd app
 make test   # go test -race -count=1 ./...
 ```
 
-`-race` turns on Go's **race detector**, which catches bugs where two goroutines touch the same data at the same time.
+`-race` turns on Go's **race detector**, which catches bugs where two goroutines touch the same data at the same time. It needs a C compiler such as gcc (cgo): without one, `make test` shows a warning and runs the tests without `-race`.
 
 ## Modern Go practices applied
 

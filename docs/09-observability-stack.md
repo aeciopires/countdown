@@ -78,7 +78,7 @@ Loki **indexes labels**, so they must have few values: `service_name`, `containe
 | File | Purpose |
 |------|---------|
 | [`docker-compose.yml`](../observability/docker-compose.yml) | All services, ports, volumes |
-| [`.env`](../observability/.env) | Pinned image versions and host ports |
+| [`.env`](../observability/.env) | Pinned image versions and host ports (the countdown version comes from the root `VERSION` file, passed by `make obs-up`) |
 | [`alloy/config.alloy`](../observability/alloy/config.alloy) | OTLP receiver → Tempo + Jaeger; Docker logs → JSON parsing → Loki |
 | [`prometheus/prometheus.yml`](../observability/prometheus/prometheus.yml) | Scrape targets |
 | [`loki/loki.yml`](../observability/loki/loki.yml) | Single-binary Loki, filesystem storage, structured metadata, 7-day retention |

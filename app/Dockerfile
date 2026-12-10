@@ -35,7 +35,8 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
 # Image base https://hub.docker.com/_/scratch
 FROM scratch
 
-ARG VERSION=1.1.0
+# Passed by the Makefile and by docker compose (VERSION file in the repository root)
+ARG VERSION=dev
 
 LABEL org.opencontainers.image.title="countdown" \
       org.opencontainers.image.description="A simple stateless web application written in Golang that simulates a countdown timer" \

@@ -15,8 +15,8 @@ image:
   repository: aeciopires/countdown
   # -- Pull policy of Docker image
   pullPolicy: IfNotPresent
-  # -- Docker image tag. If empty, the chart `appVersion` is used
-  tag: "1.2.0"
+  # -- Docker image tag. Leave empty to use the chart appVersion (written from the VERSION file of the repository root)
+  tag: ""
 
 # -- List of dockerconfig secrets names to use when pulling images
 imagePullSecrets: []

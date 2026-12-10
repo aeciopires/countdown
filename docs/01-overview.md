@@ -54,8 +54,10 @@ countdown/
 ├── observability/     ← Docker Compose: Grafana, Prometheus, Loki, Tempo, Jaeger, Alloy
 ├── docs/              ← you are here
 ├── scripts/deps.sh    ← checks/installs development tools
+├── scripts/version.sh ← reads, changes and checks the app version
+├── VERSION            ← the app version (single source of truth)
 ├── mise.toml          ← pinned tool versions (Go, Helm, kubectl...)
 └── Makefile           ← top-level shortcuts (check-deps, install-deps...)
 ```
 
-The `app/` and `helm-chart/` folders are **versioned independently**: the app produces a Docker image with a version tag, and the chart points at a given tag.
+The `app/` and `helm-chart/` folders are **versioned independently**: the app version lives in the [VERSION](../VERSION) file and produces a Docker image with that tag, and the chart points at it.

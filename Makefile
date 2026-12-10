@@ -6,9 +6,9 @@ SHELL := /bin/bash
 
 ROOT_DIR := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
 
-.PHONY: help check-deps install-deps \
+.PHONY: help check-deps install-deps version set-version check-version \
 	app-build app-test app-lint app-run app-image \
-	chart-lint chart-template chart-docs chart-package
+	chart-lint chart-test chart-template chart-docs chart-package
 
 ##@ General
 
@@ -36,6 +36,21 @@ check-deps: ## Check OS, base packages, Docker/Compose and the tools pinned in m
 install-deps: ## Install base packages, mise and the tools pinned in mise.toml (Docker is installed separately)
 	@bash "$(ROOT_DIR)/scripts/deps.sh" install
 
+##@ Version (single source of truth: the VERSION file)
+
+version: ## Print the app version (VERSION file)
+	@$(ROOT_DIR)/scripts/version.sh get
+
+## New app version for set-version (X.Y.Z, without the "v" prefix)
+NEW_VERSION ?=
+
+set-version: ## Write NEW_VERSION in VERSION and update the chart appVersion and the docs
+	@test -n "$(NEW_VERSION)" || { echo "[ERROR] Usage: make set-version NEW_VERSION=X.Y.Z"; exit 1; }
+	@$(ROOT_DIR)/scripts/version.sh set $(NEW_VERSION)
+
+check-version: ## Check that the chart, CHANGELOG and docs match the VERSION file
+	@$(ROOT_DIR)/scripts/version.sh check
+
 ##@ Application (app/)
 
 app-build: ## Build the Go binary (app/bin/countdown)
@@ -55,8 +70,11 @@ app-image: ## Build/push the multi-arch Docker image and scan it with Trivy
 
 ##@ Helm chart (helm-chart/)
 
-chart-lint: ## Lint the Helm chart
+chart-lint: ## Lint the Helm chart (and check appVersion against VERSION)
 	@$(MAKE) -C helm-chart lint
+
+chart-test: ## Render the Helm chart and check the image tag against VERSION
+	@$(MAKE) -C helm-chart test
 
 chart-template: ## Render the Helm chart templates locally
 	@$(MAKE) -C helm-chart template
@@ -70,7 +88,8 @@ chart-package: ## Package the Helm chart into helm-chart/packages/
 ##@ Observability stack
 # Local stack: Grafana, Prometheus, Loki, Tempo, Jaeger and Alloy (see docs/09-observability-stack.md)
 
-COMPOSE := docker compose -f $(ROOT_DIR)/observability/docker-compose.yml
+# The app version comes from the VERSION file (single source of truth)
+COMPOSE = COUNTDOWN_VERSION=$$($(ROOT_DIR)/scripts/version.sh get) docker compose -f $(ROOT_DIR)/observability/docker-compose.yml
 
 obs-up: ## Start the observability stack + app (Grafana http://localhost:3000)
 	$(COMPOSE) up -d --build

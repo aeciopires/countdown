@@ -2,9 +2,13 @@
 # VARIABLES
 #---------------------------
 
-# Change the value according to new releases
-## Version of the application and tag of the Docker image
-VERSION ?= 1.2.0
+# Single source of truth: the VERSION file in the repository root.
+# To release a new version run "make set-version NEW_VERSION=X.Y.Z" in the root.
+## Version of the application and tag of the Docker image (read from ../VERSION)
+VERSION ?= $(shell ../scripts/version.sh get)
+ifeq ($(strip $(VERSION)),)
+$(error Invalid or missing ../VERSION file. See scripts/version.sh)
+endif
 
 ## Name of the application, binary and local container
 APP_NAME     ?= countdown
@@ -88,8 +92,14 @@ vet: ## Run go vet
 lint: vet ## Run go vet + golangci-lint
 	$(RUN) golangci-lint run ./...
 
-test: ## Run tests with the race detector
-	$(RUN) go test -race -count=1 ./...
+# The race detector (-race) needs cgo, that is, a C compiler such as gcc or clang.
+# "go env CGO_ENABLED" prints 0 when there is no C compiler: then the tests run
+# without -race and a warning is shown (install gcc to enable it).
+test: ## Run tests (with the race detector when a C compiler is available)
+	@if [ "$$($(RUN) go env CGO_ENABLED)" = "1" ]; then race="-race"; else \
+	  race=""; echo "[WARN] cgo is disabled (no C compiler such as gcc): running the tests without -race"; fi; \
+	echo "go test $$race -count=1 ./..."; \
+	$(RUN) go test $$race -count=1 ./...
 
 ##@ Build and run locally
 

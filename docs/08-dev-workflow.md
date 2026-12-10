@@ -82,10 +82,27 @@ flowchart LR
 
 ## Releasing
 
-1. Bump `VERSION` in [`app/Makefile`](../app/Makefile) and add an entry to [`app/CHANGELOG.md`](../app/CHANGELOG.md).
-2. `cd app && make image` — builds, pushes `:<VERSION>` and `:latest`, scans with Trivy.
-3. Bump `version`/`appVersion` in [`helm-chart/Chart.yaml`](../helm-chart/Chart.yaml) and `image.tag` in [`helm-chart/values.yaml`](../helm-chart/values.yaml).
-4. `make chart-lint chart-docs`.
+> **Analogy – the price tag of a shop.** The price is written once, in the system of the shop. The shelf label, the receipt and the website read it from there. Nobody writes the price by hand in each place, so they never disagree.
+
+The app version lives in a single file: [VERSION](../VERSION), in the repository root (plain `X.Y.Z`, without the `v` prefix). Everything else reads it:
+
+```mermaid
+flowchart TD
+    V["VERSION<br/>(X.Y.Z)"] --> M["app/Makefile<br/>binary -ldflags, image tag"]
+    M --> D["app/Dockerfile<br/>label org.opencontainers.image.version"]
+    V --> O["observability/docker-compose.yml<br/>COUNTDOWN_VERSION (make obs-up)"]
+    V -- "make set-version" --> H["helm-chart/Chart.yaml → appVersion<br/>(values.yaml image.tag stays empty)"]
+    V -- "make set-version" --> DOC["README.md and docs/06-container.md<br/>image tag in the examples"]
+    V -. "make check-version" .-> CK{"everything<br/>matches?"}
+```
+
+1. `make set-version NEW_VERSION=X.Y.Z` — writes `VERSION`, `appVersion` in [`helm-chart/Chart.yaml`](../helm-chart/Chart.yaml) and the image tag in the docs.
+2. Add the `# vX.Y.Z` section to [`app/CHANGELOG.md`](../app/CHANGELOG.md).
+3. Bump `version` in [`helm-chart/Chart.yaml`](../helm-chart/Chart.yaml) if the chart changed (the chart version is not the app version), then `make chart-docs`.
+4. `make app-lint app-test chart-lint chart-test` — `chart-lint` and `chart-test` run `make check-version`.
+5. After the merge: `make app-image` — builds, pushes `:<VERSION>` and `:latest`, scans with Trivy.
+
+`make check-version` fails when `Chart.yaml` `appVersion`, the empty `image.tag`, the CHANGELOG section or the image tag in the docs disagree with `VERSION`. Running `docker compose` directly in `observability/` (without `make obs-up`) builds the binary with version `dev`, because Docker Compose cannot read the `VERSION` file.
 
 ## Updating tool versions
 
