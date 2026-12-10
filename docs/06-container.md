@@ -40,7 +40,7 @@ flowchart TB
     bx --> arm64[linux/arm64<br/>Apple Silicon, Graviton, Pi 4/5]
     bx --> armv7[linux/arm/v7<br/>Pi 2/3]
     bx --> armv6[linux/arm/v6<br/>Pi Zero / Pi 1]
-    amd64 & arm64 & armv7 & armv6 --> manifest[(One tag:<br/>aeciopires/countdown:1.1.0)]
+    amd64 & arm64 & armv7 & armv6 --> manifest[(One tag:<br/>aeciopires/countdown:1.2.0)]
 ```
 
 The builder runs on your machine's architecture (`--platform=$BUILDPLATFORM`) and **cross-compiles** using `GOOS`/`GOARCH`. This is much faster than emulating ARM.

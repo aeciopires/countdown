@@ -47,8 +47,9 @@ make app-test app-lint      # if you changed app/
 make chart-lint chart-docs  # if you changed helm-chart/
 ```
 
-- If you are releasing a new image, bump `VERSION` in the [app/Makefile](app/Makefile) file. See the section [Build image](README.md#build-image).
-- If you changed the chart, bump `version` in [helm-chart/Chart.yaml](helm-chart/Chart.yaml) (and `appVersion`/`image.tag` when pointing at a new image).
+- If you are releasing a new image, run `make set-version NEW_VERSION=X.Y.Z` in the root. It writes the [VERSION](VERSION) file (the single source of truth) and updates `appVersion` in [helm-chart/Chart.yaml](helm-chart/Chart.yaml) and the image tag shown in the docs. Then add the `# vX.Y.Z` section to [app/CHANGELOG.md](app/CHANGELOG.md). See [Releasing](docs/08-dev-workflow.md#releasing).
+- If you changed the chart, bump `version` in [helm-chart/Chart.yaml](helm-chart/Chart.yaml) and keep `image.tag` empty in [helm-chart/values.yaml](helm-chart/values.yaml) (it defaults to `appVersion`).
+- `make check-version` (also run by `make chart-lint` and `make chart-test`) fails if the chart, the CHANGELOG or the docs disagree with `VERSION`.
 - Update the [app/CHANGELOG.md](app/CHANGELOG.md) file.
 - To understand how the project works, read the [docs/](docs/README.md).
 - Commit the changes to the branch.

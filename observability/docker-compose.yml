@@ -20,7 +20,9 @@ services:
     build:
       context: ../app
       args:
-        VERSION: ${COUNTDOWN_VERSION}
+        # The obs-* targets of the root Makefile set it from the VERSION file.
+        # Running "docker compose" directly builds the binary with version "dev".
+        VERSION: ${COUNTDOWN_VERSION:-dev}
     image: countdown:observability
     environment:
       LOG_FORMAT: json

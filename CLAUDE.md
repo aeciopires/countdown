@@ -11,7 +11,12 @@ This repo contains two independently versioned pieces:
 
 Supporting pieces: `mise.toml` pins every dev tool (Go, golangci-lint, Helm 4, helm-docs, kubectl, Trivy); `scripts/deps.sh` backs `make check-deps` / `make install-deps` (Ubuntu 22.04/24.04/26.04 amd64, macOS amd64/arm64; Docker/Compose are installed separately); `docs/` holds beginner-oriented docs with Mermaid diagrams — keep them in sync when behavior changes. `observability/` is a Docker Compose stack (Grafana, Prometheus, Loki, Tempo, Jaeger, Alloy) that runs the app with metrics/logs/traces wired together; `helm-chart/dashboards/*.json` are the Grafana dashboards, shared by that stack and the chart.
 
-They ship separately: `app/Makefile` builds/pushes the Docker image (`aeciopires/countdown:<VERSION>`), while `helm-chart/Chart.yaml`'s `version` and `image.tag` in `helm-chart/values.yaml` are bumped independently to point at a given image tag.
+They ship separately, with independent versions:
+
+- **App version**: the root `VERSION` file is the **single source of truth** (plain semver, no `v` prefix). Never hardcode it elsewhere. `app/Makefile` reads it (`-ldflags`, image tag `aeciopires/countdown:<VERSION>`, `--build-arg VERSION`), the `obs-*` targets export it as `COUNTDOWN_VERSION` for `observability/docker-compose.yml` (plain `docker compose` builds version `dev`), and `helm-chart/values.yaml` `image.tag` stays empty so the chart deploys `Chart.yaml` `appVersion`.
+- **Chart version**: `version` in `helm-chart/Chart.yaml`, bumped by hand.
+
+`scripts/version.sh` (Bash 3.2/BSD sed compatible, shellcheck-clean): `get`, `set X.Y.Z` (writes `VERSION`, `Chart.yaml` `appVersion` and the image tag in `README.md` and `docs/06-container.md`) and `check` (fails if `appVersion`, an empty `image.tag`, the `# vX.Y.Z` CHANGELOG section or those docs disagree with `VERSION`). Root targets: `make version`, `make set-version NEW_VERSION=X.Y.Z`, `make check-version`; `make chart-lint` and `make chart-test` (renders the chart and checks the image tag) run the check.
 
 ## Go code: always use modern-go-guidelines
 
@@ -32,16 +37,16 @@ Makefiles run tools through `mise exec --` (pinned versions even without shell a
 
 - `make check-deps` / `make install-deps` — verify / install base packages, mise and the tools in `mise.toml`.
 - `make app-*` / `make chart-*` — shortcuts delegating to the sub-Makefiles.
-- `make obs-up` / `obs-down` / `obs-clean` / `obs-ps` / `obs-logs` / `obs-config` / `obs-versions` — the observability stack. Host ports and image versions come from `observability/.env` and can be overridden (`GRAFANA_PORT=13000 make obs-up`).
+- `make obs-up` / `obs-down` / `obs-clean` / `obs-ps` / `obs-logs` / `obs-config` / `obs-versions` — the observability stack. Host ports and image versions come from `observability/.env` (the countdown version comes from the root `VERSION` file) and can be overridden (`GRAFANA_PORT=13000 make obs-up`).
 
 ### App (Go backend, run from `app/`)
 
 - `go run .` — run locally (Go version from `mise.toml`/`go.mod`). Serves on `:8080`, or `$PORT` if set.
-- `make test` — `go test -race -count=1 ./...` (`main_test.go`, `observability_test.go`; `httptest` + in-memory OTel span recorder; `TestMain` silences slog).
+- `make test` — `go test -race -count=1 ./...` (without `-race` and with a warning when there is no C compiler: `-race` needs cgo) (`main_test.go`, `observability_test.go`; `httptest` + in-memory OTel span recorder; `TestMain` silences slog).
 - `make lint` — `go vet` + `golangci-lint` (default config).
 - `make build` / `make run` / `make clean` — build `bin/countdown`, run it, remove it.
 - `make update-deps` — `go get -u ./...` + `go mod tidy` (deliberately separate from `build`).
-- `make image` — `docker login`, then builds and pushes a multi-arch image (`linux/amd64,arm/v6,arm/v7,arm64`) via `docker buildx` tagged `:${VERSION}` and `:latest`, then `make scan` (Trivy). Bump `VERSION` in `app/Makefile` before releasing. `IMAGE_REPO` overrides the repo.
+- `make image` — `docker login`, then builds and pushes a multi-arch image (`linux/amd64,arm/v6,arm/v7,arm64`) via `docker buildx` tagged `:${VERSION}` and `:latest`, then `make scan` (Trivy). Run `make set-version NEW_VERSION=X.Y.Z` (root) before releasing. `IMAGE_REPO` overrides the repo.
 - `make image-local` — single-platform build loaded into local Docker.
 - `make up` / `make down` / `make logs` / `make recreate` — run/stop/tail/restart the image locally as a container named `countdown`.
 
@@ -49,7 +54,8 @@ Makefiles run tools through `mise exec --` (pinned versions even without shell a
 
 Requires **Helm 4** (Helm 3 unsupported; `check-helm` enforces it) and Kubernetes >= 1.25.
 
-- `make lint` — `helm lint --strict` with default values and again with all optional features enabled.
+- `make lint` — `check-version`, then `helm lint --strict` with default values and again with all optional features enabled.
+- `make test` — `check-version`, then renders the chart and checks that the image is `aeciopires/countdown:<VERSION>`.
 - `make template` — render locally.
 - `make package` — packages the chart into `helm-chart/packages/`.
 - `make gen-docs` — regenerates `helm-chart/README.md` from `values.yaml` comments (`# --`) and `README.md.gotmpl` via `helm-docs`. Run this after any `values.yaml` change instead of hand-editing the parameter table.
@@ -71,7 +77,7 @@ The server is split into `app/main.go` (startup/shutdown), `app/handlers.go` (ro
 - `/metrics` uses `promhttp.HandlerFor(..., EnableOpenMetrics: true)` — required for exemplars. Metrics: `countdown_http_request_duration_seconds{method,route,code}` (with `trace_id` exemplars), `countdown_processed_ops_total` (via `instrument` on the file server), `countdown_build_info{version}`.
 - Logs: `log/slog` **JSON** by default (`LOG_FORMAT`, `LOG_LEVEL`) through `traceHandler`, which adds `trace_id`/`span_id`. One `"http request"` access-log line per request; `/health`, `/ready`, `/metrics` log at DEBUG and are not traced. The Alloy pipeline, Loki queries and dashboards depend on these field names (`level`, `msg`, `route`, `status`, `duration_ms`, `trace_id`) — change them together.
 - Tracing is enabled only when `OTEL_EXPORTER_OTLP_ENDPOINT`/`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` is set (OTLP/HTTP exporter; all `OTEL_*` vars honored).
-- `version` is injected with `-ldflags "-X main.version=..."` (Makefile `VERSION`, Dockerfile `ARG VERSION`).
+- `version` is injected with `-ldflags "-X main.version=..."` (Makefile `VERSION`, read from the root `VERSION` file; Dockerfile `ARG VERSION`, default `dev`).
 - `//go:embed static` embeds `app/static/` (plain HTML/CSS/vanilla JS, no build step) directly into the binary; `fs.Sub` + `http.FileServerFS` expose it at `/`.
 
 `app/static/script.js` tracks an absolute `endTime` (not decrementing counters) and keeps the "Finish!" reset timeout id so Start/Reset can cancel it.

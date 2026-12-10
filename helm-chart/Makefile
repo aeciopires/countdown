@@ -15,7 +15,7 @@ RELEASE   ?= countdown
 ## Namespace used by template
 NAMESPACE ?= countdown
 
-.PHONY: help check-deps install-deps check-helm lint template package gen-docs
+.PHONY: help check-deps install-deps check-helm check-version test lint template package gen-docs
 
 ##@ General
 
@@ -49,7 +49,7 @@ check-helm: # Fail if the helm binary in use is not Helm 4
 
 ##@ Chart
 
-lint: check-helm ## Lint the chart (default values and all optional features enabled)
+lint: check-helm check-version ## Lint the chart (default values and all optional features enabled)
 	$(HELM) lint --strict .
 	$(HELM) lint --strict . \
 		--set autoscaling.enabled=true \
@@ -65,6 +65,18 @@ lint: check-helm ## Lint the chart (default values and all optional features ena
 
 template: check-helm ## Render the templates locally
 	$(HELM) template $(RELEASE) . -n $(NAMESPACE)
+
+check-version: ## Check that appVersion matches ../VERSION and image.tag is empty
+	@../scripts/version.sh check
+
+# The rendered image must be "<repository>:<VERSION>" (image.tag defaults to appVersion).
+test: check-helm check-version ## Render the chart and check the image tag against ../VERSION
+	@version="$$(../scripts/version.sh get)"; \
+	image="$$($(HELM) template $(RELEASE) . -n $(NAMESPACE) | awk '$$1 == "image:" { gsub(/"/, "", $$2); print $$2; exit }')"; \
+	if [ "$$image" != "aeciopires/countdown:$$version" ]; then \
+	  echo "[ERROR] rendered image is '$$image', expected 'aeciopires/countdown:$$version'"; exit 1; \
+	fi; \
+	echo "[OK] rendered image: $$image"
 
 package: check-helm lint ## Package the chart into packages/
 	$(HELM) package . -d packages

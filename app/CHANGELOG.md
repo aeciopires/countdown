@@ -3,11 +3,21 @@
 <!-- TOC -->
 
 - [Changelog](#changelog)
+- [Unreleased](#unreleased)
 - [v1.2.0](#v120)
 - [v1.1.0](#v110)
 - [v1.0.0](#v100)
 
 <!-- TOC -->
+
+# Unreleased
+
+Release process (no new image: the app itself did not change):
+
+- The app version now lives only in the `VERSION` file of the repository root. `app/Makefile` reads it (binary and image tag), the `obs-*` targets pass it to the observability stack (`COUNTDOWN_VERSION`, removed from `observability/.env`) and the Helm chart uses `appVersion` (`image.tag` is now empty). The default of `ARG VERSION` in the final stage of the Dockerfile is now `dev` (it was `1.1.0`).
+- New `scripts/version.sh` and the targets `make version`, `make set-version NEW_VERSION=X.Y.Z`, `make check-version` and `make chart-test`. `make chart-lint` and `make chart-test` fail if the chart, the CHANGELOG or the docs disagree with `VERSION`.
+- The examples of `README.md` and `docs/06-container.md` now show version 1.2.0 (they still showed 1.1.0).
+- `make test` runs without `-race` (with a warning) when there is no C compiler, instead of failing with "go: -race requires cgo".
 
 # v1.2.0
 

@@ -50,7 +50,7 @@ make help           # list all shortcuts
 ## Running using Docker
 
 ```bash
-docker run -d -p 8080:8080 --rm --name countdown aeciopires/countdown:1.1.0
+docker run -d -p 8080:8080 --rm --name countdown aeciopires/countdown:1.2.0
 ```
 
 Access the application at http://localhost:8080.
@@ -58,7 +58,7 @@ Access the application at http://localhost:8080.
 You can change the default port using the `PORT` environment variable:
 
 ```bash
-docker run -p 3000:3000 -e PORT=3000 --rm --name countdown aeciopires/countdown:1.1.0
+docker run -p 3000:3000 -e PORT=3000 --rm --name countdown aeciopires/countdown:1.2.0
 ```
 
 Access the application at http://localhost:3000.
@@ -127,6 +127,8 @@ make image         # build and push linux/amd64, arm/v6, arm/v7 and arm64, then 
 ```
 
 Override the target repository with `make image IMAGE_REPO=<user>/countdown`.
+
+The image tag comes from the [VERSION](VERSION) file in the repository root, the single source of truth for the app version (binary, image tag, Docker label, the observability stack and the Helm chart `appVersion`). See [Releasing](docs/08-dev-workflow.md#releasing).
 
 ## Deploy on Kubernetes
 
