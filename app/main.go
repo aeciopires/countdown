@@ -100,9 +100,17 @@ func run() error {
 		IdleTimeout:       120 * time.Second,
 	}
 
+	// Bind the port before reporting ready, so a busy port fails right away
+	// instead of logging "started" and marking the pod as ready.
+	var lc net.ListenConfig
+	ln, err := lc.Listen(ctx, "tcp", srv.Addr)
+	if err != nil {
+		return fmt.Errorf("listening on %s: %w", srv.Addr, err)
+	}
+
 	serverErr := make(chan error, 1)
 	go func() {
-		serverErr <- srv.ListenAndServe()
+		serverErr <- srv.Serve(ln)
 	}()
 	ready.Store(true)
 	slog.Info("⏳ countdown server started",
@@ -117,7 +125,7 @@ func run() error {
 	select {
 	case err := <-serverErr:
 		if !errors.Is(err, http.ErrServerClosed) {
-			return fmt.Errorf("listening on %s: %w", srv.Addr, err)
+			return fmt.Errorf("serving on %s: %w", srv.Addr, err)
 		}
 		return nil
 	case <-ctx.Done():

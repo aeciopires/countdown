@@ -72,6 +72,8 @@ func TestRoutes(t *testing.T) {
 		{"index", http.MethodGet, "/", http.StatusOK, "<title>"},
 		{"script", http.MethodGet, "/script.js", http.StatusOK, "startTimer"},
 		{"style", http.MethodGet, "/style.css", http.StatusOK, ".display"},
+		{"theme", http.MethodGet, "/theme.js", http.StatusOK, "data-theme"},
+		{"logo", http.MethodGet, "/logo.svg", http.StatusOK, "<svg"},
 		{"not found", http.MethodGet, "/does-not-exist", http.StatusNotFound, ""},
 		{"metrics", http.MethodGet, "/metrics", http.StatusOK, "countdown_processed_ops_total"},
 	}
@@ -86,6 +88,55 @@ func TestRoutes(t *testing.T) {
 				t.Errorf("body does not contain %q", tt.wantBody)
 			}
 		})
+	}
+}
+
+func TestSecurityHeaders(t *testing.T) {
+	srv := newReadyServer(t)
+
+	resp, _ := doRequest(t, http.MethodGet, srv.URL+"/")
+	want := map[string]string{
+		"Content-Security-Policy": contentSecurityPolicy,
+		"X-Content-Type-Options":  "nosniff",
+		"Referrer-Policy":         "no-referrer",
+	}
+	for name, value := range want {
+		if got := resp.Header.Get(name); got != value {
+			t.Errorf("%s = %q, want %q", name, got, value)
+		}
+	}
+	if !strings.Contains(contentSecurityPolicy, "default-src 'self'") {
+		t.Errorf("CSP must only allow same-origin resources: %q", contentSecurityPolicy)
+	}
+}
+
+// TestStaticIsSelfContained keeps the web interface free of external
+// resources (CDNs, web fonts...): only the author's link may point outside.
+func TestStaticIsSelfContained(t *testing.T) {
+	static, err := fs.Sub(staticFiles, "static")
+	if err != nil {
+		t.Fatalf("fs.Sub: %v", err)
+	}
+	const allowed = "https://linktr.ee/aeciopires"
+	err = fs.WalkDir(static, ".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		data, err := fs.ReadFile(static, path)
+		if err != nil {
+			return err
+		}
+		content := strings.ReplaceAll(string(data), allowed, "")
+		content = strings.ReplaceAll(content, "http://www.w3.org/2000/svg", "") // XML namespace, not a request
+		for _, scheme := range []string{"http://", "https://", "//fonts.", "@import"} {
+			if strings.Contains(content, scheme) {
+				t.Errorf("%s references an external resource (%q)", path, scheme)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walking static files: %v", err)
 	}
 }
 

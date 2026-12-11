@@ -10,8 +10,8 @@ Each page uses everyday **analogies** and **diagrams** (drawn with [Mermaid](htt
 |---|------|----------------|
 | 1 | [Overview](01-overview.md) | What the app does and the big picture |
 | 2 | [Architecture](02-architecture.md) | The pieces of the system and how a request travels |
-| 3 | [Backend (Go)](03-backend-go.md) | How the Go server works, file by file |
-| 4 | [Frontend (HTML/CSS/JS)](04-frontend.md) | How the timer runs in the browser |
+| 3 | [Backend (Go)](03-backend-go.md) | How the Go server works, file by file, and the Modern Go Guidelines |
+| 4 | [Frontend (HTML/CSS/JS)](04-frontend.md) | Material 3 light/dark design, accessibility, screenshots and how the timer runs in the browser |
 | 5 | [Observability](05-observability.md) | Health checks, metrics, JSON logs and traces |
 | 6 | [Container image](06-container.md) | How the Dockerfile builds a tiny, safe image |
 | 7 | [Kubernetes and Helm](07-kubernetes-helm.md) | How the Helm chart deploys the app |
