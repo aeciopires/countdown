@@ -20,12 +20,15 @@
 
 A simple stateless web application written in Golang that simulates a countdown timer. The frontend (HTML/JS/CSS) is embedded directly in the Go binary, making deployment easy.
 
-![countdown.png](app/images/countdown.png)
+| Light | Dark |
+|-------|------|
+| ![Countdown in light mode](docs/images/idle-light.png) | ![Countdown in dark mode, running](docs/images/running-dark.png) |
 
 ## Structure
 
 - **Backend:** Go 1.27 (`net/http`, `embed`, `log/slog` JSON logs, Prometheus client, OpenTelemetry)
-- **Frontend:** HTML5, CSS3, Vanilla JS
+- **Frontend:** HTML5, CSS3, Vanilla JS — [Material 3](https://m3.material.io) with dark (default) and light themes (choice saved in the browser), accessible and self-contained (no CDN or web fonts; enforced by a Content-Security-Policy)
+- **Go code:** follows the [Modern Go Guidelines](https://github.com/JetBrains/go-modern-guidelines)
 - **Container:** Docker (multi-stage, multi-arch, `scratch`, non-root)
 - **Deploy:** Helm 4 chart in [helm-chart/](helm-chart/) (with Grafana dashboards)
 - **Observability:** Docker Compose stack in [observability/](observability/) — Grafana, Prometheus, Loki, Tempo, Jaeger and Alloy
@@ -50,7 +53,7 @@ make help           # list all shortcuts
 ## Running using Docker
 
 ```bash
-docker run -d -p 8080:8080 --rm --name countdown aeciopires/countdown:1.2.0
+docker run -d -p 8080:8080 --rm --name countdown aeciopires/countdown:2.0.0
 ```
 
 Access the application at http://localhost:8080.
@@ -58,7 +61,7 @@ Access the application at http://localhost:8080.
 You can change the default port using the `PORT` environment variable:
 
 ```bash
-docker run -p 3000:3000 -e PORT=3000 --rm --name countdown aeciopires/countdown:1.2.0
+docker run -p 3000:3000 -e PORT=3000 --rm --name countdown aeciopires/countdown:2.0.0
 ```
 
 Access the application at http://localhost:3000.

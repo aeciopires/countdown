@@ -9,8 +9,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/prometheus/client_golang/prometheus/testutil"
 	"github.com/prometheus/common/expfmt"
@@ -36,18 +38,68 @@ func useSpanRecorder(t *testing.T) *tracetest.SpanRecorder {
 	return recorder
 }
 
-// useJSONLogs captures the default slog logger output as JSON.
-func useJSONLogs(t *testing.T) *bytes.Buffer {
+// waitTimeout bounds how long a test waits for telemetry written after the
+// response: the client may read the whole body before the server-side
+// middleware writes the access log and ends the span.
+const waitTimeout = 2 * time.Second
+
+// endedSpans waits until the recorder holds at least want ended spans.
+func endedSpans(t *testing.T, recorder *tracetest.SpanRecorder, want int) []sdktrace.ReadOnlySpan {
 	t.Helper()
-	var buf bytes.Buffer
-	logger, err := newLogger(&buf, "json", "debug")
+	deadline := time.Now().Add(waitTimeout)
+	for {
+		spans := recorder.Ended()
+		if len(spans) >= want || time.Now().After(deadline) {
+			return spans
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// logBuffer is a goroutine-safe log sink: the server writes to it while the
+// test reads it.
+type logBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *logBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *logBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+// waitLines returns the logs once they hold at least n lines (or on timeout).
+func (b *logBuffer) waitLines(t *testing.T, n int) string {
+	t.Helper()
+	deadline := time.Now().Add(waitTimeout)
+	for {
+		logs := b.String()
+		if strings.Count(logs, "\n") >= n || time.Now().After(deadline) {
+			return logs
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// useJSONLogs captures the default slog logger output as JSON.
+func useJSONLogs(t *testing.T) *logBuffer {
+	t.Helper()
+	buf := new(logBuffer)
+	logger, err := newLogger(buf, "json", "debug")
 	if err != nil {
 		t.Fatalf("newLogger: %v", err)
 	}
 	previous := slog.Default()
 	slog.SetDefault(logger)
 	t.Cleanup(func() { slog.SetDefault(previous) })
-	return &buf
+	return buf
 }
 
 func TestTracingNamesSpansAfterRoutesAndSkipsProbes(t *testing.T) {
@@ -59,7 +111,7 @@ func TestTracingNamesSpansAfterRoutesAndSkipsProbes(t *testing.T) {
 	doRequest(t, http.MethodGet, srv.URL+"/ready")
 	doRequest(t, http.MethodGet, srv.URL+"/metrics")
 
-	spans := recorder.Ended()
+	spans := endedSpans(t, recorder, 1)
 	if len(spans) != 1 {
 		t.Fatalf("got %d spans, want 1 (probes and /metrics must not be traced)", len(spans))
 	}
@@ -75,7 +127,7 @@ func TestAccessLogIsJSONWithTraceID(t *testing.T) {
 
 	doRequest(t, http.MethodGet, srv.URL+"/style.css")
 
-	spans := recorder.Ended()
+	spans := endedSpans(t, recorder, 1)
 	if len(spans) != 1 {
 		t.Fatalf("got %d spans, want 1", len(spans))
 	}
@@ -92,7 +144,7 @@ func TestAccessLogIsJSONWithTraceID(t *testing.T) {
 		TraceID string `json:"trace_id"`
 		SpanID  string `json:"span_id"`
 	}
-	line, _, _ := strings.Cut(logs.String(), "\n")
+	line, _, _ := strings.Cut(logs.waitLines(t, 1), "\n")
 	if err := json.Unmarshal([]byte(line), &entry); err != nil {
 		t.Fatalf("log line is not valid JSON: %v\n%s", err, line)
 	}
@@ -114,8 +166,8 @@ func TestProbeLogsAreDebug(t *testing.T) {
 
 	doRequest(t, http.MethodGet, srv.URL+"/health")
 
-	if !strings.Contains(logs.String(), `"level":"DEBUG"`) {
-		t.Errorf("probe request should be logged at DEBUG, got: %s", logs.String())
+	if got := logs.waitLines(t, 1); !strings.Contains(got, `"level":"DEBUG"`) {
+		t.Errorf("probe request should be logged at DEBUG, got: %s", got)
 	}
 }
 

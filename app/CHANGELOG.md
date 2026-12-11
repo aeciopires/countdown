@@ -3,16 +3,36 @@
 <!-- TOC -->
 
 - [Changelog](#changelog)
-- [Unreleased](#unreleased)
+- [v2.0.0](#v200)
 - [v1.2.0](#v120)
 - [v1.1.0](#v110)
 - [v1.0.0](#v100)
 
 <!-- TOC -->
 
-# Unreleased
+# v2.0.0
 
-Release process (no new image: the app itself did not change):
+Date: 12/11/2026
+
+Web interface:
+
+- New Material 3 design (baseline color scheme, type scale, shapes, filled/tonal/outlined buttons, outlined text fields, linear progress) with dark (default) and light themes. A "Dark mode" switch in the header toggles them, and the choice is saved in the browser.
+- Accessibility: labelled duration fields, state changes announced in a `role="status"` message instead of announcing the display every second, spoken remaining time ("5 minutes remaining"), focus kept on a usable button, 48 px targets, visible focus, native validation, `prefers-reduced-motion` and `forced-colors` support.
+- Self-contained: no external resources; new `theme.js` and a stopwatch logo, `logo.svg` (also the favicon, so `/favicon.ico` 404s are gone from the page load).
+- Fixed: the "Time's up!" beep was usually silent (the `AudioContext` was created without a user gesture); **Start** stayed disabled during "Time's up!"; keyboard focus was lost when the focused button was disabled; out-of-range values and a zero duration were accepted without feedback.
+- The idle display previews the duration and the tab title shows the remaining time.
+
+Server:
+
+- The web interface is served with security headers: a strict `Content-Security-Policy` (`default-src 'self'`), `X-Content-Type-Options`, `Referrer-Policy`, `Cross-Origin-Opener-Policy` and `Permissions-Policy`. The page can no longer be embedded in an `<iframe>` of another site (`frame-ancestors 'none'`).
+- The port is opened before the server reports ready and logs "started": a busy port now fails right away.
+- Fixed flaky tests that read the span and access log before the server had written them.
+
+Docs:
+
+- New screenshots in `docs/images/` (light, dark, phone) and `docs/04-frontend.md` rewritten (Material 3, themes, accessibility, self-contained interface). The Modern Go Guidelines are documented in `docs/03-backend-go.md`, `docs/08-dev-workflow.md` and `CONTRIBUTING.md`.
+
+Release process:
 
 - The app version now lives only in the `VERSION` file of the repository root. `app/Makefile` reads it (binary and image tag), the `obs-*` targets pass it to the observability stack (`COUNTDOWN_VERSION`, removed from `observability/.env`) and the Helm chart uses `appVersion` (`image.tag` is now empty). The default of `ARG VERSION` in the final stage of the Dockerfile is now `dev` (it was `1.1.0`).
 - New `scripts/version.sh` and the targets `make version`, `make set-version NEW_VERSION=X.Y.Z`, `make check-version` and `make chart-test`. `make chart-lint` and `make chart-test` fail if the chart, the CHANGELOG or the docs disagree with `VERSION`.

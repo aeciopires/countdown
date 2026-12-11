@@ -4,9 +4,11 @@
 
 ## What is countdown?
 
-Countdown is a **web countdown timer**. You open a page in the browser, type hours/minutes/seconds, press **Start**, and watch the numbers go down until it shows **Finish!** and beeps.
+Countdown is a **web countdown timer**. You open a page in the browser, type hours/minutes/seconds, press **Start**, and watch the numbers go down until it shows **Time's up!** and beeps. The interface follows **Material 3**, has **dark** (default) and **light** themes (the choice is saved in the browser), is **accessible** (keyboard, screen readers, high contrast) and is **self-contained** (it loads nothing from the internet).
 
-![screenshot](../app/images/countdown.png)
+| Light | Dark |
+|-------|------|
+| ![Countdown in light mode](images/idle-light.png) | ![Countdown in dark mode, running](images/running-dark.png) |
 
 > 🍳 **Analogy — a kitchen timer in a vending machine**
 >

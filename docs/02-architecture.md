@@ -8,8 +8,9 @@
 flowchart TB
     subgraph Browser["🧑 Browser"]
         html[index.html]
-        css[style.css]
+        css[style.css<br/>Material 3 light/dark]
         js[script.js<br/>timer logic]
+        theme[theme.js<br/>saved theme]
     end
 
     subgraph Binary["⚙️ countdown binary (Go)"]
@@ -19,7 +20,7 @@ flowchart TB
         ready["/ready"]
         metrics["/metrics"]
         files["/ (static files)"]
-        mw[instrument<br/>middleware]
+        mw[instrument + securityHeaders<br/>middleware]
         embed[(embedded<br/>static/ folder)]
         counter[(Prometheus<br/>counter)]
     end
@@ -70,7 +71,7 @@ sequenceDiagram
     F-->>O: 200 OK + index.html
     O->>O: histogram + exemplar, JSON access log, end span
     O-->>B: 200 OK + index.html
-    B->>S: GET /style.css, GET /script.js
+    B->>S: GET /style.css, /theme.js, /script.js, /logo.svg
     Note over B: Browser runs script.js.<br/>From now on the timer<br/>runs only in the browser.
 ```
 

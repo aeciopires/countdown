@@ -1,39 +1,88 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Go Countdown Timer</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="A simple, accessible countdown timer.">
+    <meta name="color-scheme" content="dark light">
+    <meta name="theme-color" content="#141218">
+    <title>Countdown</title>
+    <link rel="icon" href="logo.svg" type="image/svg+xml">
     <link rel="stylesheet" href="style.css">
+    <!-- Blocking on purpose: applies the saved theme before the first paint. -->
+    <script src="theme.js"></script>
+    <script src="script.js" defer></script>
 </head>
 <body>
-    <div class="container">
-        <h1>⏱️ Timer Go</h1>
-        
-        <div id="display" class="display" role="timer" aria-live="polite">00:00:00</div>
+    <header class="top-app-bar">
+        <h1 class="top-app-bar__title">
+            <img class="top-app-bar__logo" src="logo.svg" alt="" width="40" height="40">
+            Countdown
+        </h1>
 
-        <div class="inputs" id="input-container">
-            <div class="input-group">
-                <label for="hours">Hours</label>
-                <input type="number" id="hours" min="0" value="0">
-            </div>
-            <div class="input-group">
-                <label for="minutes">Min</label>
-                <input type="number" id="minutes" min="0" max="59" value="5">
-            </div>
-            <div class="input-group">
-                <label for="seconds">Sec</label>
-                <input type="number" id="seconds" min="0" max="59" value="0">
-            </div>
+        <div class="theme-switch">
+            <label for="theme-toggle" class="theme-switch__label">Dark mode</label>
+            <!-- M3 switch: on = dark, off = light. The handle icon shows the current mode. -->
+            <button type="button" id="theme-toggle" class="switch" role="switch" aria-checked="true">
+                <span class="switch__handle">
+                    <svg class="switch__icon switch__icon--on" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.39 5.39 0 0 1-9.8-3.14c0-1.81.89-3.42 2.26-4.4A9.4 9.4 0 0 0 12 3Z"/></svg>
+                    <svg class="switch__icon switch__icon--off" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10ZM2 13h2a1 1 0 0 0 0-2H2a1 1 0 0 0 0 2Zm18 0h2a1 1 0 0 0 0-2h-2a1 1 0 0 0 0 2ZM11 2v2a1 1 0 0 0 2 0V2a1 1 0 0 0-2 0Zm0 18v2a1 1 0 0 0 2 0v-2a1 1 0 0 0-2 0ZM5.99 4.58a1 1 0 0 0-1.41 1.41l1.06 1.06a1 1 0 0 0 1.41-1.41L5.99 4.58Zm12.37 12.37a1 1 0 0 0-1.41 1.41l1.06 1.06a1 1 0 0 0 1.41-1.41l-1.06-1.06Zm1.06-10.96a1 1 0 0 0-1.41-1.41l-1.06 1.06a1 1 0 0 0 1.41 1.41l1.06-1.06ZM7.05 18.36a1 1 0 0 0-1.41-1.41l-1.06 1.06a1 1 0 0 0 1.41 1.41l1.06-1.06Z"/></svg>
+                </span>
+            </button>
         </div>
+    </header>
 
-        <div class="controls">
-            <button type="button" id="btn-start">Start</button>
-            <button type="button" id="btn-pause" disabled>Pause</button>
-            <button type="button" id="btn-reset">Reset</button>
-        </div>
-        <p>(by <a href="https://linktr.ee/aeciopires" target="_blank" rel="noopener noreferrer">aeciopires</a>)</p>
-    </div>
-    <script src="script.js" defer></script>
+    <main id="main">
+        <section class="card" id="timer" data-state="idle" aria-labelledby="display-label">
+            <h2 id="display-label" class="visually-hidden">Timer</h2>
+
+            <div id="display" class="display" role="timer" aria-atomic="true">00:05:00</div>
+            <!-- State changes are announced here; the display itself is not live (it changes every second). -->
+            <p id="status" class="status" role="status">Set a duration and press Start.</p>
+
+            <div class="progress" aria-hidden="true">
+                <div class="progress__bar" id="progress"></div>
+            </div>
+
+            <form id="duration-form" novalidate>
+                <fieldset class="duration" id="duration">
+                    <legend>Duration</legend>
+                    <div class="duration__fields">
+                        <div class="text-field">
+                            <label for="hours">Hours</label>
+                            <input type="number" id="hours" name="hours" inputmode="numeric" min="0" max="99" step="1" value="0" required>
+                        </div>
+                        <div class="text-field">
+                            <label for="minutes">Minutes</label>
+                            <input type="number" id="minutes" name="minutes" inputmode="numeric" min="0" max="59" step="1" value="5" required>
+                        </div>
+                        <div class="text-field">
+                            <label for="seconds">Seconds</label>
+                            <input type="number" id="seconds" name="seconds" inputmode="numeric" min="0" max="59" step="1" value="0" required>
+                        </div>
+                    </div>
+                </fieldset>
+            </form>
+
+            <div class="controls">
+                <button type="submit" form="duration-form" id="btn-start" class="button button--filled">
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+                    <span id="btn-start-label">Start</span>
+                </button>
+                <button type="button" id="btn-pause" class="button button--tonal" disabled>
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19h4V5H6v14Zm8-14v14h4V5h-4Z"/></svg>
+                    <span>Pause</span>
+                </button>
+                <button type="button" id="btn-reset" class="button button--outlined">
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8Z"/></svg>
+                    <span>Reset</span>
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <p>by <a href="https://linktr.ee/aeciopires" target="_blank" rel="noopener noreferrer">aeciopires<span class="visually-hidden"> (opens in a new tab)</span></a></p>
+    </footer>
 </body>
 </html>

@@ -67,13 +67,18 @@ From the repository root (`make help` lists everything):
 
 Inside `app/`: `make build`, `make update-deps`, `make image-local`, `make up`, `make down`, `make image`...
 
+## Go code: Modern Go Guidelines
+
+Every change to Go code (including tests) follows the [Modern Go Guidelines](https://github.com/JetBrains/go-modern-guidelines) for the Go version in `app/go.mod`. See [How to apply the guidelines](03-backend-go.md#how-to-apply-the-guidelines).
+
 ## The development loop
 
 ```mermaid
 flowchart LR
-    edit[Edit code] --> test[make app-test]
+    guide[Modern Go Guidelines<br/>list / explain] --> edit[Edit code]
+    edit --> test[make app-test]
     test --> lint[make app-lint]
-    lint --> run[make app-run<br/>try in browser]
+    lint --> run[make app-run<br/>try in browser<br/>light + dark, keyboard only]
     run --> ok{Good?}
     ok -- no --> edit
     ok -- yes --> chlog[Update app/CHANGELOG.md]

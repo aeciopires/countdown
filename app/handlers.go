@@ -29,13 +29,32 @@ func newHandler(static fs.FS, ready *atomic.Bool) http.Handler {
 	mux.Handle("GET /metrics", promhttp.HandlerFor(prometheus.DefaultGatherer, promhttp.HandlerOpts{
 		EnableOpenMetrics: true,
 	}))
-	mux.Handle("GET /", instrument(http.FileServerFS(static)))
+	mux.Handle("GET /", instrument(securityHeaders(http.FileServerFS(static))))
 
 	return otelhttp.NewHandler(observe(mux), serviceName,
 		otelhttp.WithFilter(func(r *http.Request) bool {
 			return !slices.Contains(quietPaths, r.URL.Path) // don't trace probes/scrapes
 		}),
 	)
+}
+
+// contentSecurityPolicy only allows resources served by the app itself: the
+// web interface is self-contained (no CDN, web fonts, inline scripts or
+// inline styles), and this policy keeps it that way.
+const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; " +
+	"connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+
+// securityHeaders adds browser hardening headers to the web interface.
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Content-Security-Policy", contentSecurityPolicy)
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("Cross-Origin-Opener-Policy", "same-origin")
+		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+		next.ServeHTTP(w, r)
+	})
 }
 
 // healthHandler answers the Kubernetes liveness probe: 200 while the

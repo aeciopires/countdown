@@ -78,9 +78,18 @@ The server is split into `app/main.go` (startup/shutdown), `app/handlers.go` (ro
 - Logs: `log/slog` **JSON** by default (`LOG_FORMAT`, `LOG_LEVEL`) through `traceHandler`, which adds `trace_id`/`span_id`. One `"http request"` access-log line per request; `/health`, `/ready`, `/metrics` log at DEBUG and are not traced. The Alloy pipeline, Loki queries and dashboards depend on these field names (`level`, `msg`, `route`, `status`, `duration_ms`, `trace_id`) — change them together.
 - Tracing is enabled only when `OTEL_EXPORTER_OTLP_ENDPOINT`/`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` is set (OTLP/HTTP exporter; all `OTEL_*` vars honored).
 - `version` is injected with `-ldflags "-X main.version=..."` (Makefile `VERSION`, read from the root `VERSION` file; Dockerfile `ARG VERSION`, default `dev`).
-- `//go:embed static` embeds `app/static/` (plain HTML/CSS/vanilla JS, no build step) directly into the binary; `fs.Sub` + `http.FileServerFS` expose it at `/`.
+- `//go:embed static` embeds `app/static/` (plain HTML/CSS/vanilla JS, no build step) directly into the binary; `fs.Sub` + `http.FileServerFS` expose it at `/`, wrapped by `securityHeaders` (strict CSP `default-src 'self'`, `nosniff`, `no-referrer`...).
+- `run` opens the port with `net.ListenConfig.Listen` before `ready.Store(true)` and the "started" log, then `srv.Serve(ln)`.
+- Tests that read spans or access logs must wait for them (`endedSpans`, `logBuffer.waitLines` in `observability_test.go`): the server ends the span and logs after the response is sent.
 
-`app/static/script.js` tracks an absolute `endTime` (not decrementing counters) and keeps the "Finish!" reset timeout id so Start/Reset can cancel it.
+### Web interface (`app/static/`)
+
+- **Self-contained**: no CDN, web fonts, icon fonts, inline `<script>`/`<style>` or `style="..."` attributes (the CSP blocks them; `TestStaticIsSelfContained` fails on external URLs). Icons are inline SVG (Material Symbols paths); fonts are system fonts.
+- **Material 3**: colors only through the `--md-sys-color-*` tokens in `style.css` (baseline scheme, seed `#6750A4`), each defined with `light-dark(light, dark)`. Theme: **dark is the default** (`:root { color-scheme: dark }`); only two themes, dark and light (no "system" option). The "Dark mode" M3 switch (`<button role="switch" aria-checked>`, `#theme-toggle`) toggles them; `theme.js` (blocking, in `<head>`) saves the choice in `localStorage` (`countdown-theme`: `light` or `dark`; anything else means dark) and applies it as `<html data-theme>`. Components: filled/tonal/outlined buttons, outlined text fields, switch, linear progress, elevated card.
+- **Accessibility**: labelled fields in a `<fieldset>`, native buttons (the theme switch is `role="switch"`), `role="timer"` display (not live) plus a `role="status"` message for state changes, focus moved off controls that become disabled/hidden, 48 px targets, `:focus-visible` outline, `prefers-reduced-motion` and `forced-colors` support.
+- `script.js` is a state machine (`idle → running ⇄ paused → finished → idle`, `setState` updates the controls, `data-state` on the card). It tracks an absolute `endTime` (not decrementing counters), keeps the "Time's up!" reset timeout id so Start/Reset can cancel it, and creates the `AudioContext` in the Start click (autoplay policy).
+- `logo.svg` (a stopwatch on a purple→rose M3 gradient) is the header logo and the favicon.
+- After a visual change, update the screenshots in `docs/images/` (light and dark, desktop 1280×800 and phone 390×844) and keep `docs/04-frontend.md` in sync.
 
 `app/Dockerfile` is a multi-stage build: `golang:${GO_VERSION}-alpine` compiles a `CGO_ENABLED=0` static binary for `$TARGETOS/$TARGETARCH` (setting `GOARM` from `$TARGETVARIANT` for arm/v6/v7), then the final stage is `FROM scratch` with only the binary, running as user `65534` — keep this in mind if adding dependencies that need CGO or a non-scratch base (e.g. certs, timezone data). When bumping Go, update `mise.toml`, `app/go.mod` and `GO_VERSION` in the Dockerfile together.
 

@@ -47,6 +47,8 @@ make app-test app-lint      # if you changed app/
 make chart-lint chart-docs  # if you changed helm-chart/
 ```
 
+- Go code (including tests) must follow the [Modern Go Guidelines](https://github.com/JetBrains/go-modern-guidelines) for the Go version in [app/go.mod](app/go.mod). With Claude Code, install the plugin from that repository and use the `modern-go-guidelines:use-modern-go` skill (see [CLAUDE.md](CLAUDE.md)). See [How to apply the guidelines](docs/03-backend-go.md#how-to-apply-the-guidelines).
+- Web interface changes (`app/static/`) must keep it self-contained (no CDN, web fonts, inline scripts or inline styles: the Content-Security-Policy blocks them), use the Material 3 tokens of `style.css` in both light and dark themes, and stay accessible (keyboard, screen reader, contrast). Update the screenshots in [docs/images/](docs/images/) when the interface changes. See [docs/04-frontend.md](docs/04-frontend.md).
 - If you are releasing a new image, run `make set-version NEW_VERSION=X.Y.Z` in the root. It writes the [VERSION](VERSION) file (the single source of truth) and updates `appVersion` in [helm-chart/Chart.yaml](helm-chart/Chart.yaml) and the image tag shown in the docs. Then add the `# vX.Y.Z` section to [app/CHANGELOG.md](app/CHANGELOG.md). See [Releasing](docs/08-dev-workflow.md#releasing).
 - If you changed the chart, bump `version` in [helm-chart/Chart.yaml](helm-chart/Chart.yaml) and keep `image.tag` empty in [helm-chart/values.yaml](helm-chart/values.yaml) (it defaults to `appVersion`).
 - `make check-version` (also run by `make chart-lint` and `make chart-test`) fails if the chart, the CHANGELOG or the docs disagree with `VERSION`.
