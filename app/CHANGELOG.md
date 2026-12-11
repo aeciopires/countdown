@@ -28,6 +28,10 @@ Server:
 - The port is opened before the server reports ready and logs "started": a busy port now fails right away.
 - Fixed flaky tests that read the span and access log before the server had written them.
 
+Helm chart:
+
+- Chart version 2.0.0, deploying the app 2.0.0 (`appVersion`).
+
 Docs:
 
 - New screenshots in `docs/images/` (light, dark, phone) and `docs/04-frontend.md` rewritten (Material 3, themes, accessibility, self-contained interface). The Modern Go Guidelines are documented in `docs/03-backend-go.md`, `docs/08-dev-workflow.md` and `CONTRIBUTING.md`.
@@ -36,7 +40,7 @@ Release process:
 
 - The app version now lives only in the `VERSION` file of the repository root. `app/Makefile` reads it (binary and image tag), the `obs-*` targets pass it to the observability stack (`COUNTDOWN_VERSION`, removed from `observability/.env`) and the Helm chart uses `appVersion` (`image.tag` is now empty). The default of `ARG VERSION` in the final stage of the Dockerfile is now `dev` (it was `1.1.0`).
 - New `scripts/version.sh` and the targets `make version`, `make set-version NEW_VERSION=X.Y.Z`, `make check-version` and `make chart-test`. `make chart-lint` and `make chart-test` fail if the chart, the CHANGELOG or the docs disagree with `VERSION`.
-- The examples of `README.md` and `docs/06-container.md` now show version 1.2.0 (they still showed 1.1.0).
+- The examples of `README.md` and `docs/06-container.md` now show the current version (2.0.0), written by `make set-version`.
 - `make test` runs without `-race` (with a warning) when there is no C compiler, instead of failing with "go: -race requires cgo".
 
 # v1.2.0
